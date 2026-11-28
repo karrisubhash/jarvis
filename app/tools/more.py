@@ -1,0 +1,32 @@
+"""`more_tools`: lets the model load a tool group that tool routing left out (see app.agent.routing)."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import Field
+
+from app.security.risk import RiskLevel
+from app.tools.base import Tool, ToolArgs, ToolContext, ToolResult
+
+GroupName = Literal["web", "files", "terminal", "ui", "accounts", "organizer", "browser", "pc", "docs", "routines"]
+
+
+class MoreToolsArgs(ToolArgs):
+    groups: list[GroupName] = Field(..., min_length=1, description="Which tool groups to load.")
+
+
+class MoreToolsTool(Tool):
+    name = "more_tools"
+    description = ("Load tools you lack: web (search, media), files, terminal (commands, Claude Code), ui (any "
+                   "app's screen, windows, clipboard), accounts (email, WhatsApp, YouTube, social, contacts), "
+                   "organizer (timers, lists, maths, chance, news, voice), browser (tabs), pc (power, dark mode, "
+                   "screenshot, Wi-Fi), docs (Word/Excel/PowerPoint), routines.")
+    risk_level = RiskLevel.READ_ONLY
+    Args = MoreToolsArgs
+    parallel_safe = True
+
+    def execute(self, args: MoreToolsArgs, ctx: ToolContext) -> ToolResult:
+        groups = sorted(set(args.groups))
+        # The agent loop reads `groups` and adds those tools to the next model call.
+        return ToolResult.success(f"Loaded: {', '.join(groups)}. They are available now.", groups=groups)

@@ -1,0 +1,47 @@
+JARVIS - voice assistant for Windows
+====================================
+
+Keep this whole folder together: Jarvis.exe needs the _internal folder next to it.
+
+First start (once)
+------------------
+1. Double-click Jarvis.exe.
+   If Windows says "Windows protected your PC", click "More info", then "Run anyway".
+   (Jarvis isn't signed with a paid certificate, so Windows doesn't know it yet.)
+2. Type the username and password you were given. The password stays hidden as you type.
+3. When it asks for an API key, get your own free key:
+     - open https://console.groq.com/keys and sign in
+     - click "Create API Key", give it any name, and copy the key (it starts with gsk_)
+     - paste it into the Jarvis window with right-click or Ctrl+V and press Enter
+       (it stays hidden while you paste)
+4. Say "Hey Jarvis", wait for the beep, then say what you want.
+
+From then on, Jarvis.exe starts straight away.
+
+Things to say
+-------------
+  "Hey Jarvis, open Chrome"
+  "Hey Jarvis, what's the weather today?"
+  "Hey Jarvis, set a timer for 10 minutes"
+  "Hey Jarvis, new tab" / "close this tab" / "read this page"
+  "Hey Jarvis, take a screenshot" / "turn on dark mode" / "why is my laptop so slow?"
+  "Hey Jarvis, write a leave letter and save it as a Word document"
+  "Hey Jarvis, create a routine called work mode: open Chrome and set the volume to 30"
+      ...then just say "Hey Jarvis, work mode"
+  "Hey Jarvis, convert 100 dollars to rupees" / "what time is it in London?"
+  "Hey Jarvis, what's on my screen?"  (needs a free Gemini key: add GEMINI_API_KEY=your-key
+      to %LOCALAPPDATA%\Jarvis\.env - get one at https://aistudio.google.com/apikey)
+  While Jarvis is talking: "Hey Jarvis" (it stops and listens) or "stop" (it goes quiet)
+  "OK Jarvis, go to sleep"   (stops listening until the next "Hey Jarvis")
+  "Goodbye"                  (closes Jarvis)
+Ctrl+Alt+J stops whatever Jarvis is doing.
+
+Also in this folder
+-------------------
+  Type instead of talk.bat   type your requests (no microphone needed)
+  Change API key.bat         paste a different AI key
+  Sign out of this PC.bat    sign this PC out of your account
+  Check setup.bat            checks the AI key, the sign-in, the microphone and the voice
+
+Your sign-in, key and settings are kept for your Windows account only, in %LOCALAPPDATA%\Jarvis.
+Your API key is only ever sent to the AI service (Groq), never to anyone else.

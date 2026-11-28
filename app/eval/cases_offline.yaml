@@ -1,0 +1,146 @@
+﻿# Offline accuracy cases (no API calls). Run with: python -m app.main --eval offline
+# Many come from real phrases in logs/jarvis.log (2026-11-17). A case states the DESIRED behaviour,
+# so a failing case is a known weakness, not a typo.
+
+# say -> the tool call the quick path (no language model) should make, or null to use the model.
+quick:
+  - {say: "Open WhatsApp.", tool: open_application, args: {application: whatsapp}}
+  - {say: "Open WhatsApp. Open WhatsApp.", tool: open_application, args: {application: whatsapp}}
+  - {say: "Now open Chrome.", tool: open_application, args: {application: chrome}}
+  - {say: "Okay. Close the Chrome browser.", tool: close_application, args: {application: chrome browser}}
+  - {say: "Go to File Explorer.", tool: open_application, args: {application: file explorer}}
+  - {say: "Open VS Code", tool: open_application, args: {application: vs code}}
+  - {say: "Close Notepad.", tool: close_application, args: {application: notepad}}
+  - {say: "What's my battery level?", tool: system_info, args: {category: battery}}
+  - {say: "Set the volume to 30%.", tool: system_control, args: {action: set_volume, level: 30}}
+  - {say: "Turn the volume up", tool: system_control, args: {action: volume_up}}
+  - {say: "Volume up by 20", tool: system_control, args: {action: volume_up, level: 20}}
+  - {say: "Lower the volume by 15 percent", tool: system_control, args: {action: volume_down, level: 15}}
+  - {say: "Turn the volume up to 50", tool: system_control, args: {action: set_volume, level: 50}}
+  - {say: "Mute.", tool: system_control, args: {action: mute}}
+  - {say: "Open Bluetooth settings", tool: open_settings}
+  # personal assistant: timers, reminders, lists, maths, news (no model call)
+  - {say: "Set a timer for 5 minutes.", tool: reminder, args: {action: set, kind: timer, when: "5 minutes"}}
+  - {say: "Set an alarm for 7 am", tool: reminder, args: {action: set, kind: alarm, when: "7 am"}}
+  - {say: "Remind me to call mom at 5 pm", tool: reminder, args: {action: set, kind: reminder, when: "at 5 pm", text: call mom}}
+  - {say: "Add milk to my shopping list", tool: lists, args: {action: add, list: shopping, items: [milk]}}
+  - {say: "What is 15% of 240?", tool: calculate, args: {expression: "15% of 240"}}
+  - {say: "Convert 5 miles to km", tool: calculate}
+  - {say: "Good morning", tool: briefing}
+  - {say: "What's the news?", tool: news}
+  # messages and calls: understood without the model, with the message kept as spoken
+  - {say: "Send hi to Chandu.", tool: whatsapp, args: {action: send, to: Chandu, text: Hi}}
+  - {say: "Send high to Chandu Clg", tool: whatsapp, args: {action: send, to: Chandu Clg, text: Hi}}
+  - {say: "Send a message to Barath saying I'll be late", tool: whatsapp, args: {action: send, to: Barath, text: "I'll be late"}}
+  - {say: "Tell Chandu that the exam is cancelled", tool: whatsapp, args: {action: send, to: Chandu, text: The exam is cancelled}}
+  - {say: "Call Hansa", tool: whatsapp, args: {action: call, to: Hansa, video: false}}
+  - {say: "Video call Barath", tool: whatsapp, args: {action: call, to: Barath, video: true}}
+  - {say: "Send a message to Chandu", tool: null}
+  - {say: "Tell me a joke", tool: null}
+  - {say: "Call it a day", tool: null}
+  # Jarvis's own voice
+  - {say: "Change your voice to Siri", tool: voice, args: {action: set, name: siri}}
+  - {say: "Sound like Iron Man", tool: voice, args: {action: set, name: iron man}}
+  - {say: "Talk faster", tool: voice, args: {action: faster}}
+  - {say: "Switch to Chrome", tool: open_application}
+  - {say: "Add milk and eggs to my shopping list", tool: null}
+  - {say: "What is the capital of France?", tool: null}
+  - {say: "pause", tool: system_control, args: {action: play_pause}}
+  - {say: "next song", tool: system_control, args: {action: next_track}}
+  # "play X" is a request for X, not the play/pause key.
+  - {say: "Play Believer by Imagine Dragons", tool: play_media}
+  - {say: "Play some music", tool: null}   # which music? the model can ask or choose
+  - {say: "Play Despacito on Spotify", tool: play_media, args: {query: despacito, service: spotify}}
+  # Google products are not web searches.
+  - {say: "Google Maps", tool: null}
+  - {say: "Google Drive", tool: null}
+  - {say: "Search the web for python tutorials", tool: open_website, args: {search: python tutorials}}
+  - {say: "What's the weather in Pune?", tool: weather, args: {city: Pune}}
+  - {say: "What's the weather?", tool: weather}
+  # Several steps, pronouns and questions need the model.
+  - {say: "Open Notepad and write hello", tool: null}
+  - {say: "Close it", tool: null}
+  - {say: "Open WhatsApp and send hi to Chandu", tool: whatsapp, args: {action: send, to: Chandu, text: Hi}}
+  - {say: "How are you today?", tool: null}
+
+# say -> tool groups the router must offer (needs) and must not offer (forbids).
+routing:
+  - {say: "Who emailed me today?", needs: [accounts]}
+  - {say: "Read my unread emails", needs: [accounts]}
+  - {say: "Send hi to Chandu on WatsApp", needs: [accounts]}
+  - {say: "Text Rahul I'm late", needs: [accounts]}
+  - {say: "Open my resume", needs: [files]}
+  - {say: "Find the PDF I downloaded yesterday", needs: [files]}
+  - {say: "What's my IP address?", needs: [terminal]}
+  - {say: "Check my wifi", needs: [terminal]}
+  - {say: "Is it going to rain tomorrow?", needs: [web]}
+  - {say: "Who's the CEO of Google?", needs: [web]}
+  - {say: "What's the temperature outside?", needs: [web]}
+  - {say: "Which is taller, K2 or Everest?", needs: [web]}
+  - {say: "Play Believer on YouTube", needs: [web], forbids: [accounts]}
+  - {say: "How many subscribers does my channel have?", needs: [accounts]}
+  - {say: "What's on my screen?", needs: [ui]}
+  - {say: "Click the Send button", needs: [ui]}
+  - {say: "Run the tests in my project", needs: [terminal]}
+  - {say: "Set the volume to 40", forbids: [web, files, terminal, ui, accounts]}
+  - {say: "Open Chrome", forbids: [web, files, terminal, ui, accounts]}
+  - {say: "Mute the sound", forbids: [web, files, terminal, ui, accounts]}
+
+# say -> how the voice confirmer should read the answer to "Should I go ahead?".
+# extra: true = the user also said something that must be passed on as a correction.
+confirm:
+  - {say: "Yes.", verdict: "yes"}
+  - {say: "Yeah, go ahead.", verdict: "yes"}
+  - {say: "Yes please.", verdict: "yes"}
+  - {say: "Sure, send it.", verdict: "yes"}
+  - {say: "Do it.", verdict: "yes"}
+  - {say: "Close it.", verdict: "yes"}
+  - {say: "Alright.", verdict: "yes"}
+  - {say: "All right.", verdict: "yes"}
+  - {say: "Go ahead and don't ask me again.", verdict: "yes"}
+  - {say: "No.", verdict: "no"}
+  - {say: "Don't.", verdict: "no"}
+  - {say: "Not now.", verdict: "no"}
+  - {say: "Cancel that.", verdict: "no"}
+  - {say: "Nope, stop.", verdict: "no"}
+  - {say: "Yes. Search for Hanish.", verdict: "no", extra: true}
+  - {say: "Not Honey. Search for PDF.", verdict: "no", extra: true}
+  - {say: "It's Chandu.", verdict: "no", extra: true}
+  - {say: "Hmm", verdict: unclear}
+
+# raw Whisper text -> what Jarvis should act on ("hi" mis-heard as "high", product names).
+transcript:
+  - {raw: "Use extensions in this cloud code.", fixed: "Use extensions in this Claude Code."}
+  - {raw: "Give me a high five.", fixed: "Give me a high five."}
+  - {raw: "It's high time we left.", fixed: "It's high time we left."}
+  - {raw: "What's up with the weather?", fixed: "What's up with the weather?"}
+  - {raw: "Set the brightness to a high level.", fixed: "Set the brightness to a high level."}
+
+# say -> what the voice layer does with a spoken phrase before any model: sleep, exit, stop, thanks, ack, or null.
+control:
+  - {say: "OK Jarvis, go to sleep.", command: sleep}
+  - {say: "Stop. You go to sleep.", command: sleep}
+  - {say: "Please stop listening.", command: sleep}
+  - {say: "Good night Jarvis", command: sleep}
+  - {say: "Goodbye.", command: exit}
+  - {say: "Stop.", command: stop}
+  - {say: "Thank you.", command: thanks}
+  - {say: "Okay.", command: ack}
+  - {say: "Open Chrome", command: null}
+  - {say: "Go to sleep mode settings", command: null}
+
+# say -> whether speech heard when nobody addressed Jarvis is dropped locally ("ignore") or goes on ("pass").
+overheard:
+  - {say: "Hm?", verdict: ignore}
+  - {say: "No.", verdict: ignore}
+  - {say: "Umm", verdict: ignore}
+  - {say: "It's better as well.", verdict: ignore}
+  - {say: "I can go left here. You're awesome. Thank you.", verdict: ignore}
+  - {say: "Hello everyone. I'm here with you.", verdict: ignore}
+  - {say: "We can scale the vertical scaling.", verdict: ignore}
+  - {say: "pause", verdict: pass}
+  - {say: "Open Chrome", verdict: pass}
+  - {say: "What's the weather in Pune?", verdict: pass}
+  - {say: "Set the volume to 40", verdict: pass}
+  - {say: "Send hi to Chandu on WhatsApp", verdict: pass}
+  - {say: "Open Microsoft Store and update WhatsApp.", verdict: pass}

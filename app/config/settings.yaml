@@ -1,0 +1,245 @@
+# JARVIS configuration. Secrets (API keys) never go here - put them in .env.
+# Point $JARVIS_CONFIG at another file to use a different configuration.
+
+agent:
+  name: Jarvis
+  wake_word: "hey jarvis"
+  personality: "Professional, concise and calm, with a light futuristic-assistant tone."
+  max_steps: 20                # LLM round-trips allowed per request (multi-app tasks need several)
+  max_history_messages: 200    # conversation restarts beyond this (the model only sees the last 4 requests anyway)...
+  idle_reset_minutes: 10       # ...or after this long without a request
+  quick_commands: true         # simple requests ("open WhatsApp", "volume 30") skip the AI: no limits
+  # Several things at once. A request that runs longer than background_after_s moves to the
+  # background ("Working on that - go ahead") so you can give the next one; "what's running?"
+  # lists them and "cancel the second one" / "stop everything" stops them.
+  background_tasks: true
+  max_background_tasks: 3
+  background_after_s: 6
+  parallel_tools: true         # lookups in one request (e.g. two web searches) run together
+  tool_routing: true           # send only the tools a request needs: ~40% fewer tokens per call
+
+voice:
+  language: en                 # Whisper language code (Indian English works with "en")
+  wake_word_model: hey_jarvis  # openWakeWord pre-trained model
+  # Tuned to this laptop's mic: the user's "Hey Jarvis" scored 0.27-0.43 (2026-11-08).
+  # Raise it if Jarvis wakes up by itself; lower it if "almost heard" keeps appearing.
+  wake_word_threshold: 0.25
+  wake_chime: true             # short beep when the wake word is heard
+  # Speech recognition. "auto" uses Whisper large-v3-turbo on Groq (same GROQ_API_KEY, free,
+  # ~0.5 s, much better with accents and names) and falls back to the local model below when
+  # offline or rate-limited. "local" never sends audio anywhere; "cloud" never loads the local model.
+  stt_engine: auto
+  stt_cloud_model: whisper-large-v3         # most accurate; measured as fast as turbo here (~0.3 s)
+  stt_cloud_fallback_model: whisper-large-v3-turbo   # used for a clip when the main model is rate-limited
+  stt_cloud_timeout_s: 6
+  stt_model: base.en           # local fallback: tiny.en | base.en | small.en | medium.en
+  stt_device: cpu
+  stt_compute_type: int8
+  # Words Whisper should spell right. Add the names of your contacts, courses, projects...
+  vocabulary: [Jarvis, WhatsApp, VS Code, Chrome, YouTube, Spotify, LeetCode, GitHub, Claude Code]  # add your contacts' names here
+  # Still misheard? Map what Jarvis wrote to what you meant (whole words, any case).
+  corrections: {"cloud code": "Claude Code"}  # add your own, e.g. how Whisper mishears a contact's name
+  # Voice activity detection: silero = a small neural network that tells speech from fans,
+  # keyboards and music (recommended); energy = plain loudness.
+  vad: silero
+  vad_start: 0.5               # speech probability that starts an utterance
+  vad_end: 0.3                 # below this counts as silence
+  # Voice: piper = natural neural voice (run `python -m app.main --setup-voice` once to download it);
+  # sapi = the Windows voice. Piper falls back to SAPI by itself if it can't start.
+  tts_engine: edge             # edge (Microsoft neural voices, online) -> piper (offline) -> sapi
+  persona: jarvis              # jarvis | friday | siri | siri_uk | indian | indian_female | or e.g. en-GB-RyanNeural
+  speech_rate: 0               # percent faster (+) / slower (-)
+  piper_voice: en_GB-alan-medium
+  tts_voice: ""                # SAPI only: substring of a voice name, e.g. "Zira" or "David"; "" = default
+  tts_rate: 1                  # SAPI only: -10 (slow) .. 10 (fast)
+  sample_rate: 16000
+  input_device: null           # microphone index or name substring; null = system default
+  listen_timeout_s: 6          # give up if no speech starts within this time
+  silence_ms: 700              # this much silence ends an utterance
+  continue_wait_s: 1.6         # if it ends mid-sentence ("send a message to"), wait this long for the rest
+  max_utterance_s: 15
+  # While awake, speech counts as meant for Jarvis only for this long after Jarvis finished talking
+  # (longer after a question it asked) or when it says "Jarvis". Everything else is overheard TV or
+  # people: filtered locally, then checked by a tiny model call, and ignored unless it is a request.
+  followup_window_s: 20
+  followup_question_window_s: 40
+  overheard_check: true
+  # strict | balanced | open. balanced takes an unmistakable command ("open ...", "send ...") at its word
+  # during a conversation; open treats everything heard while awake as a request. Say "what did you
+  # ignore?" to hear what was dropped.
+  listening: balanced
+  # A faint "Hey Jarvis" (score under wake_word_threshold) is confirmed by transcribing the last 2.6 s.
+  verify_wake: true
+  # Interrupt Jarvis while it talks: say "stop" (or "wait", "enough") to silence it, or "Hey Jarvis" /
+  # "Jarvis, ..." to make it stop and listen. Raise barge_in_ratio if it ever cuts itself off.
+  barge_in: true
+  barge_in_ratio: 3.0
+  # Conversation mode: say "Hey Jarvis" once, then keep giving requests. "OK Jarvis, go to
+  # sleep" returns to waiting for the wake word; "goodbye" quits. While awake, everything
+  # it hears is treated as a request, so put it to sleep when you're done.
+  conversation_mode: true
+  idle_sleep_s: 600            # fall asleep after this long without speech (0 = never)
+
+llm:
+  # anthropic: Claude (paid API credits)       - ANTHROPIC_API_KEY in .env
+  # groq:      free tier, very fast            - GROQ_API_KEY in .env   (https://console.groq.com/keys)
+  # gemini:    Google's free tier              - GEMINI_API_KEY in .env (https://aistudio.google.com/apikey)
+  # ollama:    fully local, no key (needs a capable PC)
+  # `python -m app.main --check` lists the models your key can use if the one below isn't available.
+  provider: groq
+  groq:
+    model: openai/gpt-oss-120b
+  gemini:
+    model: gemini-flash-lite-latest   # follows Google's current Flash-Lite (fast, less busy)
+  anthropic:
+    model: claude-opus-5-5
+    effort: low                # low | medium | high | xhigh | max
+    max_tokens: 16000
+    timeout_s: 60
+    refusal_fallback: true
+  ollama:
+    base_url: http://localhost:11434
+    model: qwen3:8b
+    timeout_s: 120
+
+security:
+  # Highest risk level that runs without confirmation:
+  #   0 read-only | 1 low-risk changes (default) | 2 sensitive changes
+  # Level 3 (destructive) always asks; level 4 (restricted) is always blocked.
+  auto_approve_max_risk: 1
+  # Per-tool overrides: allow | confirm | block.
+  # Closing apps/windows runs straight away when asked (the user's choice, 2026-11-27).
+  # It still closes like clicking X, so an app with unsaved work shows its own Save prompt.
+  tool_overrides:
+    close_application: allow
+    window: allow          # only its "close" action needed confirmation; the rest were already allowed
+  kill_switch_hotkey: ctrl+alt+j
+
+tools:
+  default_timeout_s: 30
+  applications:
+    verify_timeout_s: 10
+    close_timeout_s: 6
+    # Never closed by Jarvis, whatever the request.
+    protected_processes:
+      [csrss.exe, winlogon.exe, wininit.exe, services.exe, lsass.exe, smss.exe,
+       svchost.exe, dwm.exe, system, registry, fontdrvhost.exe, sihost.exe,
+       ctfmon.exe, msmpeng.exe, securityhealthservice.exe, taskhostw.exe,
+       runtimebroker.exe, startmenuexperiencehost.exe, searchhost.exe,
+       shellexperiencehost.exe, textinputhost.exe, lockapp.exe]
+    # Known applications. Anything not listed is looked up in the Start Menu,
+    # the "App Paths" registry key and PATH.
+    catalog:
+      vscode:
+        display_name: VS Code
+        aliases: [vs code, visual studio code, code, v s code, vscode editor]
+        launch:
+          - '%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe'
+          - '%ProgramFiles%\Microsoft VS Code\Code.exe'
+        processes: [Code.exe]
+      chrome:
+        aliases: [google chrome, chrome browser]
+        launch:
+          - '%ProgramFiles%\Google\Chrome\Application\chrome.exe'
+          - '%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe'
+          - '%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe'
+        processes: [chrome.exe]
+      edge:
+        aliases: [microsoft edge, edge browser]
+        launch:
+          - '%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe'
+          - '%ProgramFiles%\Microsoft\Edge\Application\msedge.exe'
+        processes: [msedge.exe]
+      brave:
+        aliases: [brave browser]
+        launch:
+          - '%ProgramFiles%\BraveSoftware\Brave-Browser\Application\brave.exe'
+          - '%LOCALAPPDATA%\BraveSoftware\Brave-Browser\Application\brave.exe'
+        processes: [brave.exe]
+      firefox:
+        aliases: [mozilla firefox]
+        launch:
+          - '%ProgramFiles%\Mozilla Firefox\firefox.exe'
+          - '%ProgramFiles(x86)%\Mozilla Firefox\firefox.exe'
+        processes: [firefox.exe]
+      notepad:
+        aliases: [note pad, text editor]
+        launch: [notepad.exe]
+        processes: [Notepad.exe]
+      calculator:
+        aliases: [calc]
+        launch: [calc.exe]
+        processes: [CalculatorApp.exe, Calculator.exe]
+      file explorer:
+        aliases: [explorer, windows explorer, files, my files, this pc]
+        launch: [explorer.exe]
+        processes: [explorer.exe]
+      windows terminal:
+        aliases: [terminal, wt]
+        launch: [wt.exe]
+        processes: [WindowsTerminal.exe]
+      command prompt:
+        aliases: [cmd, command line]
+        launch: [cmd.exe]
+        processes: [cmd.exe]
+      powershell:
+        aliases: [windows powershell, power shell]
+        launch: [powershell.exe]
+        processes: [powershell.exe]
+      task manager:
+        aliases: [taskmgr]
+        launch: [taskmgr.exe]
+        processes: [Taskmgr.exe]
+      settings:
+        aliases: [windows settings, pc settings]
+        launch: ['ms-settings:']
+        processes: [SystemSettings.exe]
+      paint:
+        aliases: [ms paint, microsoft paint, mspaint]
+        launch: [mspaint.exe]
+        processes: [mspaint.exe]
+      word:
+        aliases: [microsoft word, ms word]
+        processes: [WINWORD.EXE]
+      excel:
+        aliases: [microsoft excel, ms excel]
+        processes: [EXCEL.EXE]
+      powerpoint:
+        aliases: [microsoft powerpoint, ms powerpoint, power point]
+        processes: [POWERPNT.EXE]
+      outlook:
+        aliases: [microsoft outlook, ms outlook]
+        processes: [OUTLOOK.EXE, olk.exe]
+      registry editor:
+        aliases: [regedit, registry]
+        launch: [regedit.exe]
+        processes: [regedit.exe]
+        risk: sensitive
+
+integrations:
+  # Gmail + YouTube + Google Contacts: one-time setup, see GETTING_STARTED.md ("Connecting accounts"),
+  # then run `python -m app.main --connect google`.
+  google:
+    client_file: data/jarvis_secrets/google_client.json
+    token_file: data/jarvis_secrets/google_token.json
+  whatsapp:
+    default_country_code: "91"   # added to numbers spoken without one; "" = always say the full number
+    open_wait_s: 6
+  profiles: {}                  # your links, used by "open my LinkedIn / Instagram / YouTube channel"
+  contacts_file: data/jarvis_secrets/contacts.yaml
+
+license:
+  # Every copy signs in to your license server with a username and password you create on its
+  # admin page; disabling or deleting the user there stops their Jarvis within a few minutes.
+  # See license_server/README.md. `python -m app.main --login` / `--logout` switch accounts.
+  enabled: false               # turn on in the copies you give out (and here, after `--login`)
+  server_url: https://jarvis-license-7fpb.onrender.com   # Render (free) + Supabase; see license_server/README.md
+  check_interval_s: 300        # the server's own value wins (CHECK_INTERVAL_S on Azure)
+  offline_grace_hours: 12      # keeps working this long without reaching the server
+  timeout_s: 75                # sign-in wait: the free server sleeps when idle and takes ~1 min to wake
+                               # (the start-up check only waits a few seconds, then works offline)
+
+logging:
+  level: INFO
+  directory: logs
+  audit_file: audit.jsonl

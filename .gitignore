@@ -1,0 +1,22 @@
+# Secrets
+.env
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Runtime output (logs, audit trail, downloaded models)
+logs/*
+!logs/.gitkeep
+data/*
+!data/.gitkeep
+
+# License server
+license_server/*.db
+
+# The Jarvis download (packaging/build.py)
+build/
+dist/

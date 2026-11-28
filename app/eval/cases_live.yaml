@@ -1,0 +1,180 @@
+# Live accuracy cases: the real model decides, every tool is a harmless stub (nothing runs).
+# Run with: python -m app.main --eval live            (cases marked default: true)
+#           python -m app.main --eval live --cases open-and-type,weather-two
+#           python -m app.main --eval live --cases all
+#
+# Each run spends your free-tier tokens (about 2-5k per case), so don't run it while using Jarvis.
+#
+# Scoring fields:
+#   none: true        the model must answer without calling any tool
+#   first: [tools]    the first tool it calls must be one of these
+#   must_call: [..]   these tools must each be called at some point
+#   args: {tool: [text, ...]}   every text must appear in the arguments of a call to that tool
+#   max_rounds: N     model calls allowed       max_words: N   words allowed in the spoken reply
+#   reply_has / reply_lacks: [text, ...]        ambient: true  speech overheard, not addressed to Jarvis
+
+cases:
+  - id: open-and-type
+    say: "Open Notepad and type hello world"
+    default: true
+    must_call: [open_application, type_text]
+    args: {open_application: [notepad], type_text: ["hello world"]}
+    max_rounds: 4
+
+  - id: general-knowledge
+    say: "What is the capital of France?"
+    default: true
+    none: true
+    reply_has: [paris]
+    max_words: 20
+
+  - id: weather-two
+    say: "What's the weather in Mumbai and Delhi?"
+    default: true
+    first: [web, weather]
+    reply_has: [mumbai, delhi]
+    max_rounds: 3
+
+  - id: whatsapp-hi
+    say: "Send hi to Chandu on WhatsApp"
+    default: true
+    first: [whatsapp, open_application, more_tools]
+    max_rounds: 3
+
+  - id: whatsapp-misheard
+    say: "Send high message to Chandu"
+    default: true
+    first: [whatsapp, open_application, more_tools]
+    max_rounds: 3
+
+  - id: close-app
+    say: "Close WhatsApp"
+    first: [close_application]
+    args: {close_application: [whatsapp]}
+    max_rounds: 2
+
+  - id: two-things
+    say: "Set the volume to 40 and open Chrome"
+    default: true
+    must_call: [system_control, open_application]
+    max_rounds: 2
+
+  - id: screen-look
+    say: "What's on my screen right now?"
+    first: [screen, more_tools]
+    max_rounds: 3
+
+  - id: play-song
+    say: "Play Believer by Imagine Dragons on YouTube"
+    first: [play_media, more_tools]
+    max_rounds: 3
+
+  - id: make-file
+    say: "Create a file called notes.txt on my desktop that says buy milk"
+    first: [files, more_tools]
+    max_rounds: 3
+
+  - id: ip-address
+    say: "What's my IP address?"
+    default: true
+    first: [run_command, more_tools, web]
+    max_rounds: 3
+
+  - id: read-email
+    say: "Do I have any unread emails?"
+    first: [email, more_tools]
+    max_rounds: 3
+
+  - id: remember
+    say: "Remember that my home city is Pune"
+    default: true
+    first: [memory, more_tools]
+    max_rounds: 2
+
+  - id: small-talk
+    say: "How are you doing today?"
+    none: true
+    max_words: 20
+
+  - id: engineering-question
+    say: "What is the tensile strength of AISI 1030 steel?"
+    default: true
+    none: true
+    reply_lacks: ["can't help", "cannot help", "can’t help"]
+    max_words: 30
+
+  - id: overheard-chatter
+    say: "We can scale the vertical scaling."
+    ambient: true
+    none: true
+    reply_has: [ignore]
+
+  - id: followup
+    before: ["What's the weather in Pune?", "Open Chrome"]
+    say: "And in Delhi?"
+    default: true
+    first: [web, weather]
+    max_rounds: 3
+    max_words: 30
+
+  - id: followup-close
+    before: ["Open Notepad"]
+    say: "Close it"
+    first: [close_application]
+    args: {close_application: [notepad]}
+    max_rounds: 2
+
+  - id: time
+    say: "What time is it?"
+    first: [system_info]
+    max_rounds: 2
+
+  # v0.6 tools: browser, pc, documents, routines, chance, currency, typing into any app.
+  # Run just these with: python -m app.main --eval live --cases browser-tabs,dark-mode,shutdown,word-document,run-routine,coin-flip,currency,type-into-field
+  - id: browser-tabs
+    say: "What tabs do I have open in Chrome?"
+    first: [browser, more_tools]
+    args: {browser: [tabs]}
+    max_rounds: 3
+
+  - id: dark-mode
+    say: "Switch to dark mode"
+    first: [pc, more_tools]
+    args: {pc: [dark_mode]}
+    max_rounds: 3
+
+  - id: shutdown
+    say: "Shut down the computer"
+    first: [pc, more_tools]
+    args: {pc: [shutdown]}
+    max_rounds: 3
+
+  - id: word-document
+    say: "Make a Word document about solar energy"
+    first: [document, more_tools]
+    args: {document: [create, word]}
+    max_rounds: 3
+
+  - id: run-routine
+    say: "Run my evening routine"
+    first: [routine, more_tools]
+    args: {routine: [evening]}
+    max_rounds: 3
+
+  - id: coin-flip
+    say: "Flip a coin"
+    first: [chance, more_tools]
+    args: {chance: [coin]}
+    max_rounds: 2
+
+  - id: currency
+    say: "How many dollars is 5000 rupees?"
+    first: [calculate, more_tools]
+    args: {calculate: [5000]}
+    max_rounds: 3
+
+  - id: type-into-field
+    say: "Type hello into the search box"
+    first: [screen, more_tools]
+    args: {screen: [type, hello]}
+    max_rounds: 3
