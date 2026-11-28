@@ -352,7 +352,7 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--push-to-talk", action="store_true", help="voice mode without the wake word")
     mode.add_argument("--check", action="store_true", help="check configuration, credentials and devices")
     mode.add_argument("--connect", choices=["google", "google-readonly", "google-disconnect"],
-                      help="sign in to Google once for Gmail, YouTube and Contacts (see GETTING_STARTED.md)")
+                      help="sign in to Google once for Gmail, YouTube and Contacts (see docs/GETTING_STARTED.md)")
     mode.add_argument("--mic-test", action="store_true",
                       help="speak a few phrases and see exactly what Jarvis hears (levels, speech detection, transcript)")
     mode.add_argument("--setup-voice", action="store_true",

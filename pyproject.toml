@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "jarvis"
 version = "0.1.0"
 description = "JARVIS - personal voice-controlled AI computer agent for Windows"
-readme = "Readme.md"
+readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "anthropic>=2.6",
