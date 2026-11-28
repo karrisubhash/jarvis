@@ -382,9 +382,25 @@ class Settings(_Section):
         return bundled if FROZEN and bundled.is_dir() else self.data_dir / "models"
 
 
+# Personal values (contact names in voice.vocabulary / voice.corrections, your profile links) live
+# here, outside git, so the shared settings.yaml stays generic. Nested keys merge; lists replace.
+LOCAL_SETTINGS_PATH = USER_ROOT / "data" / "settings.local.yaml"
+
+
+def _merge(base: dict, override: dict) -> dict:
+    merged = dict(base)
+    for k, v in override.items():
+        merged[k] = _merge(merged[k], v) if isinstance(v, dict) and isinstance(merged.get(k), dict) else v
+    return merged
+
+
 def load_settings(path: str | Path | None = None) -> Settings:
-    """Load settings.yaml (or $JARVIS_CONFIG, or an explicit path) and the .env file."""
+    """Load settings.yaml (or $JARVIS_CONFIG, or an explicit path) and the .env file.
+
+    Without an explicit path, data/settings.local.yaml (if present) is layered on top."""
     load_dotenv(USER_ROOT / ".env")
     config_path = Path(path or os.environ.get("JARVIS_CONFIG") or DEFAULT_CONFIG_PATH)
     raw = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+    if path is None and LOCAL_SETTINGS_PATH.is_file():
+        raw = _merge(raw, yaml.safe_load(LOCAL_SETTINGS_PATH.read_text(encoding="utf-8")) or {})
     return Settings.model_validate(raw)

@@ -20,3 +20,9 @@ license_server/*.db
 # The Jarvis download (packaging/build.py)
 build/
 dist/
+
+# Separate repo (github.com/karrisubhash/jarvis-license-server)
+license_server/
+
+# Owner-only notes (admin page, accounts)
+NEW_USER_CHECKLIST.md
