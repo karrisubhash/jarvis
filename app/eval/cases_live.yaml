@@ -178,3 +178,9 @@ cases:
     first: [screen, more_tools]
     args: {screen: [type, hello]}
     max_rounds: 3
+
+  - id: time-in-place
+    say: "What time is it in London?"
+    first: [system_info]
+    args: {system_info: [london]}
+    max_rounds: 2

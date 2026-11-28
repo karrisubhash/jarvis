@@ -19,12 +19,13 @@ class SystemInfoArgs(ToolArgs):
     category: Literal["all", "time", "cpu", "memory", "disk", "battery"] = Field(
         "all", description="Which information to return. Use 'all' when unsure."
     )
-    place: str | None = Field(None, max_length=60, description="time only: a city or country for its local time.")
+    place: str | None = Field(None, max_length=60,
+                              description="time only, when asked what time it is somewhere (not for weather).")
 
 
 class SystemInfoTool(Tool):
     name = "system_info"
-    description = "Date and time (here, or in another place), CPU load, memory use, free disk space, battery."
+    description = "Date and time (here, or the time in another place), CPU load, memory use, free disk space, battery."
     risk_level = RiskLevel.READ_ONLY
     Args = SystemInfoArgs
     parallel_safe = True
