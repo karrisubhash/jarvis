@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from app.config.settings import Settings
-from app.licensing import ProtectionError, ask_secret, protect, unprotect
+from app.licensing import ProtectionError, ask_secret, clean_secret, protect, unprotect
 
 log = logging.getLogger("jarvis.apikeys")
 
@@ -112,7 +112,7 @@ def ask_for_key(settings: Settings, ask: Callable[[str], str] = ask_secret,
           "The key is kept on this PC and is only ever sent to the AI service.")
     for _ in range(3):
         try:
-            key = ask("API key: ").strip()
+            key = clean_secret(ask("API key: "))
         except (EOFError, KeyboardInterrupt):
             print()
             return False

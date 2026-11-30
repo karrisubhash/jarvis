@@ -64,6 +64,12 @@ def test_first_key_is_checked_saved_encrypted_and_used(settings, capsys):
     assert apikeys.saved_provider(settings) == "groq"
 
 
+def test_paste_leftovers_are_removed_before_the_key_is_checked(settings):
+    check = accepts(GROQ_KEY)
+    assert apikeys.ask_for_key(settings, answers("\x16" + GROQ_KEY + "​ "), check)
+    assert check.calls == [("groq", GROQ_KEY)]
+
+
 def test_rejected_key_asks_again(settings, capsys):
     other = "gsk_" + "z" * 48
     assert apikeys.ask_for_key(settings, answers(other, GROQ_KEY), accepts(GROQ_KEY))

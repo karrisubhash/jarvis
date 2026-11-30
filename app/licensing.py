@@ -25,6 +25,7 @@ import sys
 import tempfile
 import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 import uuid
@@ -81,6 +82,30 @@ def ask_secret(prompt: str) -> str:
     if sys.stdin is not None and sys.stdin.isatty():
         return getpass.getpass(prompt)
     return input(prompt)
+
+
+def clean_secret(text: str) -> str:
+    """What was typed or pasted, minus what a paste drags along: surrounding spaces, a stray Ctrl+V
+    (the hidden prompt records every key it receives), and invisible characters such as the zero-width
+    spaces that come with text copied from a web page. Real usernames, passwords and API keys contain
+    none of these."""
+    return "".join(ch for ch in text if unicodedata.category(ch)[0] != "C").strip()
+
+
+# The server makes passwords as three groups of four (xxxx-xxxx-xxxx). Only used to word a hint.
+GENERATED_PASSWORD_LEN = 14
+
+
+def wrong_credentials_hint(password: str) -> str:
+    """Said after "Wrong username or password", so a bad paste can be told from a wrong name."""
+    if not password:
+        return "Jarvis received no password at all. Paste it with a right-click, or type it."
+    if len(password) != GENERATED_PASSWORD_LEN:
+        return (f"Jarvis read {len(password)} characters for the password, but the ones the administrator "
+                f"gives out have {GENERATED_PASSWORD_LEN} (like abcd-efgh-jkmn). Copy the whole password "
+                "and paste it again with a right-click, or type it.")
+    return ("The password has the right length, so check the username, and that this is the newest password "
+            "(a new password makes the old one stop working). Capital letters matter.")
 
 
 # -- token protection ------------------------------------------------------------------
@@ -396,11 +421,13 @@ def sign_in(client: LicenseClient, ask: Callable[[str], str] = input,
     print("Sign in with the username and password your administrator gave you.")
     for attempt in range(3):
         try:
-            username = ask("Username: ").strip()
-            password = ask_secret("Password: ")
+            username = clean_secret(ask("Username: "))
+            password = clean_secret(ask_secret("Password: "))
         except (EOFError, KeyboardInterrupt):
             raise AccessDenied("Sign-in cancelled.") from None
         if not username or not password:
+            print("Jarvis received " + ("no username." if not username else "no password. Paste it with a "
+                                        "right-click, or type it."))
             continue
         print("Contacting the license server (up to a minute if it was asleep)...")
         try:
@@ -413,6 +440,7 @@ def sign_in(client: LicenseClient, ask: Callable[[str], str] = input,
             if exc.code != "invalid_credentials":
                 raise AccessDenied(str(exc)) from exc
             print(str(exc))
+            print(wrong_credentials_hint(password))
     raise AccessDenied("Sign-in failed.")
 
 

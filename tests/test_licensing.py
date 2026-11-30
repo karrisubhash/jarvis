@@ -107,6 +107,56 @@ def test_wrong_password_three_times(settings, monkeypatch):
                                 ask_secret=answers("x", "y", "z"))
 
 
+@pytest.mark.parametrize("pasted", [
+    "pw-1234 ",             # a trailing space from selecting the text
+    "  pw-1234",            # a leading one
+    "pw-1234\x16",          # a Ctrl+V the hidden prompt recorded as a key
+    "\x16pw-1234",
+    "pw-1234​",        # zero-width space, common when copying from a web page
+    "pw-1234 ",        # non-breaking space
+    "pw-1234\r\n",
+])
+def test_paste_leftovers_do_not_break_sign_in(settings, fake, monkeypatch, pasted):
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
+    guard = licensing.start_license(settings, ask=answers(" anita​"), ask_secret=answers(pasted))
+    assert guard is not None
+    login = fake.calls[0][1]
+    assert login["username"] == "anita" and login["password"] == "pw-1234"
+
+
+def test_clean_secret_keeps_what_belongs():
+    assert licensing.clean_secret("abcd-efgh-jkmn") == "abcd-efgh-jkmn"
+    assert licensing.clean_secret("gsk_AbC.9-x_y") == "gsk_AbC.9-x_y"
+    assert licensing.clean_secret("pässwörd") == "pässwörd"          # accents are not invisible characters
+    assert licensing.clean_secret("\x16​ ") == ""
+
+
+def test_wrong_password_hint_tells_a_bad_paste_from_a_wrong_name(settings, monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
+    # Too short: probably half a paste, so say how many characters were read.
+    with pytest.raises(licensing.AccessDenied):
+        licensing.start_license(settings, ask=answers("anita", "anita", "anita"),
+                                ask_secret=answers("abcd", "abcd", "abcd"))
+    out = capsys.readouterr().out
+    assert "Wrong username or password." in out and "read 4 characters" in out and "abcd-efgh-jkmn" in out
+    # The right length: the password is probably fine, so point at the username and a newer password.
+    with pytest.raises(licensing.AccessDenied):
+        licensing.start_license(settings, ask=answers("anita", "anita", "anita"),
+                                ask_secret=answers(*["abcd-efgh-jkmn"] * 3))
+    out = capsys.readouterr().out
+    assert "right length" in out and "newest password" in out and "read 14" not in out
+    # The password is never echoed back.
+    assert "abcd-efgh-jkmn" not in out.replace("like abcd-efgh-jkmn", "")
+
+
+def test_empty_paste_is_said_not_swallowed(settings, fake, monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
+    guard = licensing.start_license(settings, ask=answers("anita", "anita"),
+                                    ask_secret=answers("\x16", "pw-1234"))
+    assert guard is not None
+    assert "no password" in capsys.readouterr().out
+
+
 def test_non_interactive_needs_login(settings, monkeypatch):
     with pytest.raises(licensing.AccessDenied, match="--login"):
         licensing.start_license(settings, interactive=False)
