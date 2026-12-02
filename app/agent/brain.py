@@ -267,7 +267,7 @@ class Agent:
         conversation.append(ToolResultsMessage([ToolResultBlock(
             tool_call_id=call.id, tool_name=call.name, content=result.to_observation(), is_error=not result.ok)]))
         if result.data.get("correction") and self.llm is not None and not cancel.cancelled:
-            # "Call Doma?" - "It's Uma.": the quick path can't read a correction, the model can. The history
+            # "Call Nogzai?" - "It's Nagesh.": the quick path can't read a correction, the model can. The history
             # already holds the call and the declined result with what they said, so the model takes it from
             # there: it confirms the corrected request with a fresh question before doing anything.
             log.info("Quick command declined with a correction (%r); handing it to the model",

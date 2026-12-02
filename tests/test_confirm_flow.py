@@ -32,12 +32,12 @@ def test_not_an_answer_is_unclear(heard):
 
 
 @pytest.mark.parametrize("heard, verdict, extra", [
-    ("It's Oma.", "no", True),          # a correction of the name
-    ("Sorry, it's Uma.", "no", True),
+    ("It's Nagesh.", "no", True),          # a correction of the name
+    ("Sorry, it's Nagesh.", "no", True),
     ("What? No.", "no", False),
     ("Hello, yes.", "yes", False),
     ("Yes.", "yes", False),
-    ("No, call Uma.", "no", True),
+    ("No, call Nagesh.", "no", True),
 ])
 def test_real_answers_still_count(heard, verdict, extra):
     answer = interpret_answer(heard)
@@ -58,15 +58,15 @@ class FakeIO:
         return self.heard.pop(0) if self.heard else None
 
 
-REQUEST = ConfirmationRequest(tool="whatsapp", summary="call Uma", risk=RiskLevel.SENSITIVE, reason="",
-                              ask="Call Uma on WhatsApp?")
+REQUEST = ConfirmationRequest(tool="whatsapp", summary="call Nogzai", risk=RiskLevel.SENSITIVE, reason="",
+                              ask="Call Nogzai on WhatsApp?")
 
 
 def test_an_unclear_answer_repeats_the_question():
     io = FakeIO("Hello? Ah, hello.", "Yes.")
     answer = VoiceConfirmer(io, echo=lambda *_: None).confirm(REQUEST)
     assert answer.verdict == "yes"
-    assert io.said == ["Call Uma on WhatsApp?", "Sorry. Call Uma on WhatsApp? Please say yes or no."]
+    assert io.said == ["Call Nogzai on WhatsApp?", "Sorry. Call Nogzai on WhatsApp? Please say yes or no."]
 
 
 def test_two_unclear_answers_are_a_no():

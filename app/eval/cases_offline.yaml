@@ -116,7 +116,7 @@ confirm:
   - {say: "Hello? Ah, hello.", verdict: unclear}
   - {say: "What? Say that again.", verdict: unclear}
   - {say: "What? No.", verdict: "no"}
-  - {say: "It's Oma.", verdict: "no", extra: true}
+  - {say: "It's Nagesh.", verdict: "no", extra: true}
 
 # raw Whisper text -> what Jarvis should act on ("hi" mis-heard as "high", product names).
 transcript:

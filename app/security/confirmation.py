@@ -106,7 +106,7 @@ def interpret_answer(text: str | None) -> Answer:
         # "No." / "Don't." / "Not now." decline; "No, Chandu" / "Not Honey. Search for PDF." also correct.
         return Answer("no", original if meaningful else "")
     if has_yes:
-        if len(meaningful) >= 2:  # "Yes. Search for Hanish.": a new request, not an approval
+        if len(meaningful) >= 2:  # "Yes. Search for Nogzai.": a new request, not an approval
             return Answer("no", original)
         return Answer("yes", remember=remember)
     if not meaningful:
