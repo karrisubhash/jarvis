@@ -1,0 +1,137 @@
+"""Confirmation answers from real use (2026-12-02): an unclear answer asks again, a correction on a quick
+command goes to the model instead of ending the request."""
+
+from __future__ import annotations
+
+import pytest
+
+from app.agent.brain import Agent
+from app.agent.cancellation import CancelToken
+from app.agent.quick import QuickCommands
+from app.config.settings import AppEntry, Settings
+from app.llm.base import ToolResultsMessage
+from app.security.confirmation import Answer, ConfirmationRequest, interpret_answer
+from app.security.risk import RiskLevel
+from app.tools.applications import AppResolver
+from app.tools.base import Tool, ToolArgs, ToolContext, ToolResult
+from app.tools.registry import ToolRegistry
+from app.voice.assistant import VoiceConfirmer
+from tests.conftest import ScriptedLLM, final, make_executor, tool_call
+
+
+# --- reading the answer -------------------------------------------------------------------------
+
+@pytest.mark.parametrize("heard", [
+    "Hello? Ah, hello.",            # someone else on the line, heard while Jarvis asked
+    "What?", "Sorry?", "Pardon?", "Huh?", "Hi.",
+    "Sorry, say that again.", "Come again?", "What did you say?", "Can you repeat the question?",
+    "I didn't catch that.",
+])
+def test_not_an_answer_is_unclear(heard):
+    assert interpret_answer(heard).verdict == "unclear"
+
+
+@pytest.mark.parametrize("heard, verdict, extra", [
+    ("It's Oma.", "no", True),          # a correction of the name
+    ("Sorry, it's Uma.", "no", True),
+    ("What? No.", "no", False),
+    ("Hello, yes.", "yes", False),
+    ("Yes.", "yes", False),
+    ("No, call Uma.", "no", True),
+])
+def test_real_answers_still_count(heard, verdict, extra):
+    answer = interpret_answer(heard)
+    assert answer.verdict == verdict and bool(answer.extra) is extra
+
+
+# --- asking again -----------------------------------------------------------------------------------
+
+class FakeIO:
+    def __init__(self, *heard):
+        self.heard = list(heard)
+        self.said: list[str] = []
+
+    def say(self, text, **kwargs):
+        self.said.append(text)
+
+    def listen(self, **kwargs):
+        return self.heard.pop(0) if self.heard else None
+
+
+REQUEST = ConfirmationRequest(tool="whatsapp", summary="call Uma", risk=RiskLevel.SENSITIVE, reason="",
+                              ask="Call Uma on WhatsApp?")
+
+
+def test_an_unclear_answer_repeats_the_question():
+    io = FakeIO("Hello? Ah, hello.", "Yes.")
+    answer = VoiceConfirmer(io, echo=lambda *_: None).confirm(REQUEST)
+    assert answer.verdict == "yes"
+    assert io.said == ["Call Uma on WhatsApp?", "Sorry. Call Uma on WhatsApp? Please say yes or no."]
+
+
+def test_two_unclear_answers_are_a_no():
+    io = FakeIO("What?", "")
+    answer = VoiceConfirmer(io, echo=lambda *_: None).confirm(REQUEST)
+    assert answer.verdict == "no" and io.said[-1] == "I'll take that as a no."
+
+
+# --- a correction on the quick path ---------------------------------------------------------------
+
+class Call(Tool):
+    name = "close_application"  # a quick command that asks first ("close notepad")
+    description = "Fake."
+    risk_level = RiskLevel.SENSITIVE
+
+    class Args(ToolArgs):
+        application: str
+
+    def __init__(self):
+        self.closed: list[str] = []
+
+    def execute(self, args, ctx: ToolContext) -> ToolResult:
+        self.closed.append(args.application)
+        return ToolResult.success(f"Closed {args.application}.")
+
+
+class Answers:
+    def __init__(self, *answers):
+        self.answers = list(answers)
+        self.requests: list[ConfirmationRequest] = []
+
+    def confirm(self, request):
+        self.requests.append(request)
+        return self.answers.pop(0)
+
+
+def quick_agent(script, *answers):
+    registry = ToolRegistry()
+    tool = Call()
+    registry.register(tool)
+    cancel = CancelToken()
+    executor, _ = make_executor(registry, cancel)
+    confirmer = Answers(*answers)
+    executor.confirmer = confirmer
+    resolver = AppResolver({"notepad": AppEntry(processes=["notepad.exe"]), "paint": AppEntry(processes=["mspaint.exe"])},
+                           start_menu_dirs=[], use_system_lookup=False)
+    llm = ScriptedLLM(script)
+    agent = Agent(llm, registry, executor, Settings(), cancel, quick=QuickCommands(resolver, {"close_application"}))
+    return agent, llm, tool, confirmer
+
+
+def test_a_correction_goes_to_the_model_which_confirms_the_corrected_request():
+    agent, llm, tool, confirmer = quick_agent(
+        [tool_call("close_application", application="paint"), final("Closed Paint.")],
+        Answer("no", extra="Not Notepad, Paint."), Answer("yes"))
+    reply = agent.handle("close notepad")
+    assert reply.text == "Closed Paint." and tool.closed == ["paint"]
+    assert len(confirmer.requests) == 2  # the corrected action is confirmed again
+    # The model saw the declined quick call and what the user said.
+    seen = llm.calls[0][1]
+    results = [m for m in seen if isinstance(m, ToolResultsMessage)]
+    assert "Not Notepad, Paint." in results[-1].results[0].content
+
+
+def test_a_plain_no_on_the_quick_path_still_needs_no_model():
+    agent, llm, tool, _ = quick_agent([], Answer("no"))
+    reply = agent.handle("close notepad")
+    assert reply.text == "Okay, I won't." and llm.calls == [] and tool.closed == []

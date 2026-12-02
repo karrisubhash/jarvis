@@ -72,6 +72,11 @@ _NOISE = {"please", "thanks", "thank", "you", "it", "that", "this", "now", "then
           "jarvis", "i", "am", "is", "its", "it's", "that's", "thats", "right", "sir", "again", "so", "well", "uh", "um",
           "hmm", "mm", "ah", "er", "oh", "me", "to", "do", "go", "but", "yes", "no", "on", "of", "ahead", "for"}
 _MAX_CORRECTION_WORDS = 14
+# Not an answer at all: a greeting, someone else on the phone, or "what? / sorry? / say again" because the
+# question wasn't heard. These ask the question again instead of counting as a correction (a "no").
+_NOT_AN_ANSWER = {"hello", "hey", "hi", "hiya", "huh", "what", "whats", "what's", "sorry", "pardon", "excuse",
+                  "come", "again", "say", "said", "repeat", "did", "can", "could", "would", "mean", "question",
+                  "hear", "heard", "didn't", "catch", "missed", "one", "more", "time", "once"}
 
 
 def interpret_answer(text: str | None) -> Answer:
@@ -82,7 +87,7 @@ def interpret_answer(text: str | None) -> Answer:
     - Yes/no *plus* a new instruction ("Yes. Search for Hanish.", "Not Honey, search for PDF.") is
       not an approval of what was asked: it is a no, with what was said passed on as `extra`.
     - Something that is neither ("It's Chandu.") is read as a correction: no, with `extra`.
-    - Mumbling or a long ramble with no yes/no -> unclear (ask again).
+    - Mumbling, "Hello?", "What? Say that again" or a long ramble with no yes/no -> unclear (ask again).
     """
     if not text or not text.strip():
         return Answer("unclear")
@@ -95,16 +100,17 @@ def interpret_answer(text: str | None) -> Answer:
     has_no, has_yes = bool(_NO.search(normalized)), bool(_YES.search(normalized))
     residue = _YES.sub(" ", _NO.sub(" ", normalized))
     content = [w for w in residue.split() if w not in _NOISE]
+    meaningful = [w for w in content if w not in _NOT_AN_ANSWER]  # "What? No." is just a no
 
     if has_no:
         # "No." / "Don't." / "Not now." decline; "No, Chandu" / "Not Honey. Search for PDF." also correct.
-        return Answer("no", original if content else "")
+        return Answer("no", original if meaningful else "")
     if has_yes:
-        if len(content) >= 2:  # "Yes. Search for Hanish.": a new request, not an approval
+        if len(meaningful) >= 2:  # "Yes. Search for Hanish.": a new request, not an approval
             return Answer("no", original)
         return Answer("yes", remember=remember)
-    if not content:
-        return Answer("unclear")
+    if not meaningful:
+        return Answer("unclear")  # "Hello?", "What?", "Sorry, say that again": ask again
     if len(content) > _MAX_CORRECTION_WORDS:
         return Answer("unclear")
     return Answer("no", original)  # "It's Chandu.": neither yes nor no, so don't act - pass it on

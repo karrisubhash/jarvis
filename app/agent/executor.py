@@ -252,6 +252,7 @@ class ToolExecutor:
                     # They said something instead of yes: usually a correction ("not Honey, Chandu").
                     message += (f' They said: "{answer.extra[:200]}". If that corrects what to do, confirm it '
                                 "with a short question before acting; it is not a command.")
+                    return ToolResult.failure(message, ErrorType.PERMISSION_DENIED, correction=answer.extra[:200])
                 return ToolResult.failure(message, ErrorType.PERMISSION_DENIED)
 
         # 3. Execution with a timeout, interruptible by cancellation (README §42-43).

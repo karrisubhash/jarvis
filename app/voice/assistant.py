@@ -337,7 +337,9 @@ class VoiceConfirmer:
                          " (with a correction)" if answer.extra else "")
                 return answer
             if attempt == 0:
-                self.io.say("Please say yes or no.")
+                # They may not have heard it ("What?"), or someone else spoke: ask the question again.
+                log.info("Confirmation answer %r -> unclear; asking again", answer_text)
+                self.io.say(f"Sorry. {request.question} Please say yes or no.")
         self.io.say("I'll take that as a no.")
         return Answer("no")
 

@@ -113,6 +113,10 @@ confirm:
   - {say: "Not Honey. Search for PDF.", verdict: "no", extra: true}
   - {say: "It's Chandu.", verdict: "no", extra: true}
   - {say: "Hmm", verdict: unclear}
+  - {say: "Hello? Ah, hello.", verdict: unclear}
+  - {say: "What? Say that again.", verdict: unclear}
+  - {say: "What? No.", verdict: "no"}
+  - {say: "It's Oma.", verdict: "no", extra: true}
 
 # raw Whisper text -> what Jarvis should act on ("hi" mis-heard as "high", product names).
 transcript:
