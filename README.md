@@ -16,10 +16,11 @@ Say **"Hey Jarvis"**, ask for something in plain English, and Jarvis does it on 
 | **Screen vision** | Take a screenshot and ask a vision model what is on screen or where to click |
 | **Browser** | Tabs and windows, navigation, web search, YouTube |
 | **Files and terminal** | Find, open, move and read files; run terminal commands |
-| **Office documents** | Read and write `.docx`, `.xlsx` and `.pptx` without Office installed (OOXML) |
+| **Office documents** | Read and write `.docx`, `.xlsx` and `.pptx` without Office installed (OOXML); read PDFs; long files are read in pages |
 | **System** | Volume, brightness, Wi-Fi, Bluetooth, sleep, restart and shutdown |
-| **Messaging** | WhatsApp through UI automation; Gmail through OAuth |
-| **Everyday** | Weather, world clock, currency, calculator, news briefing, notes, lists, reminders, routines (your own voice macros), and long-term memory of a few facts about you |
+| **Messaging and calendar** | WhatsApp through UI automation; Gmail and Google Calendar through OAuth |
+| **Everyday** | Weather, world clock, currency, calculator, news briefing, notes, lists, reminders, routines (your own voice macros), and long-term memory (up to 300 notes, the relevant ones recalled per request) |
+| **Quick facts** | Word definitions, Wikipedia summaries and live share, index, crypto and commodity prices from free, keyless services |
 
 ## Architecture
 
@@ -69,7 +70,7 @@ python -m app.main --text            # type requests instead of speaking
 python -m app.main                   # voice mode: say "Hey Jarvis"
 ```
 
-Other modes: `--push-to-talk` (voice without the wake word), `--once "REQUEST"` (one request, then exit), `--mic-test`, and `--connect google` (Gmail, YouTube and Contacts via OAuth). Settings live in [`app/config/settings.yaml`](app/config/settings.yaml). The full guide is [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md).
+Other modes: `--push-to-talk` (voice without the wake word), `--once "REQUEST"` (one request, then exit), `--mic-test`, and `--connect google` (Gmail, YouTube, Contacts and Calendar via OAuth). Settings live in [`app/config/settings.yaml`](app/config/settings.yaml). The full guide is [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md).
 
 ## Testing
 

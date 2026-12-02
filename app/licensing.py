@@ -36,7 +36,7 @@ from app.config.settings import LicenseSettings, Settings, how_to_run
 
 log = logging.getLogger("jarvis.license")
 
-APP_VERSION = "0.6.1"
+APP_VERSION = "0.7.0"
 
 MESSAGES = {
     "invalid_credentials": "Wrong username or password.",

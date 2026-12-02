@@ -17,7 +17,23 @@ The first milestone from the spec (§85) is implemented: **Voice → Brain → T
 | Memory (§27) | Long-term facts about you (name, home city, preferences) via the `memory` tool; short-term conversation context as before. |
 | v0.6 | **Any app** (`screen` type / select / toggle / menu / wait / **look** with free vision), **browser** tabs and pages, **pc** (power, dark mode, screenshots, Wi-Fi, Bluetooth, Recycle Bin, slow PC, force quit), **document** (Word / Excel / PowerPoint files), **routines** (your own multi-step commands, on a schedule too), `chance`, currency, world clock. |
 | v0.6.1 | **Interrupt while it talks**: "Hey Jarvis" (stop and listen) or "stop" / "wait" / "enough" (`voice.barge_in`). |
-| Next | Google Calendar, local OCR, API, UI (see the spec's roadmap) |
+| v0.7 | **Google Calendar** (what's on, next meeting, add an event; in the morning briefing), **lookup** (word meanings, Wikipedia summaries, live share / index / crypto / gold prices), **PDFs** read, long documents and web pages read in pages, **memory** holds 300 notes. |
+| Next | Local OCR, API, UI (see the spec's roadmap) |
+
+## What's new in v0.7 (more capabilities, more capacity)
+
+| Say | What happens |
+|---|---|
+| "What's on my calendar tomorrow?" / "What's my next meeting?" / "What's on this week?" | Reads your Google Calendar (primary calendar). |
+| "Add a dentist appointment on Friday at 4 pm" | Adds it to your calendar: no guests, so nobody is invited or emailed. Jarvis never deletes events. |
+| "Good morning" | The briefing now includes the rest of today's calendar events. |
+| "What's the Infosys share price?" / "How is the Nifty doing?" / "Bitcoin price" / "Gold rate" | Live price and today's change (Yahoo Finance's public data, no key). "Infosys NSE" picks a listing; indices are given in points. |
+| "What does ubiquitous mean?" / "Tell me about photosynthesis from Wikipedia" | A dictionary definition or a Wikipedia summary, faster than a web search. Ambiguous names ("Mercury") take the main article and name the others. |
+| "Read the PDF in my Downloads" / "Summarise rental agreement.pdf" | PDFs are read now (with page numbers). Password-protected and scanned PDFs get a plain explanation. |
+| "Read the rest" (after a long document or web page) | Long files and pages are read in chunks, so the whole thing can be summarised, not just its first page. |
+| "Remember that my sister's birthday is on 4 March" ... weeks later: "When is my sister's birthday?" | Memory keeps 300 notes (was 20). The notes related to what you ask are given to the model with each request; it searches the rest when needed. |
+
+**Calendar needs one more Google sign-in.** If you connected Google before v0.7: enable the **Google Calendar API** in your Google Cloud project (APIs & Services > Library), then run `python -m app.main --connect google` again and approve the calendar permission. Until then Jarvis says so when asked about your calendar. PDFs need the `pypdf` package (`pip install -r requirements.txt` installs it).
 
 ## What's new in v0.6.1 (interrupt Jarvis while it talks)
 
@@ -93,7 +109,7 @@ Restart Jarvis to pick it up. Everything below is local or free, needs no new ke
 
 Reminders live in `data/organizer.json` and survive restarts. Text mode prints them when due. Tools: `reminder`, `lists`, `calculate`, `news`, `briefing` (one group, "organizer"). Code: `app/organizer.py`, `app/calc.py`, `app/tools/organizer.py`, `app/tools/briefing.py`; tests in `tests/test_organizer.py`.
 
-**Not built yet:** Google Calendar events (needs a one-time re-consent for the calendar scope), interrupting Jarvis while it talks, reading what's on screen with a vision model, Spotify or smart-home control, currency conversion.
+**Not built yet:** Spotify or smart-home control. (Google Calendar, interrupting Jarvis, screen vision and currency conversion have been added since this list was written: see v0.6, v0.6.1 and v0.7.)
 
 ## What's new in v0.3 (accuracy, precision, efficiency)
 
@@ -245,6 +261,7 @@ What each service allows is decided by the service, not by Jarvis:
 |---|---|---|
 | **Gmail** | Read your inbox, search, read a message, save drafts, **send and reply (always asks you first, naming the recipient)** | Google's official API. One-time setup below. |
 | **YouTube** | Search, look up a video, your channel's numbers, your subscriptions and liked videos (read-only). Playing a video is the `play_media` tool and needs no setup. | Same Google sign-in |
+| **Calendar** | What's on today, tomorrow, a weekday or this week; your next event; add an event (no guests, never deletes). The morning briefing includes today's events. | Same Google sign-in |
 | **Contacts** | "Email Chandu" finds the address. Tell Jarvis "remember that Chandu's email is ..." for people who aren't in Google Contacts. (WhatsApp does not use this list: it uses WhatsApp's own people.) | Same Google sign-in, plus a private contacts file |
 | **WhatsApp** | Message or voice/video call one person from your own WhatsApp (asks first, naming only the person). It can't see whether a message was delivered or a call answered. | The desktop app, driven through Windows UI Automation: its search box finds the person, then Jarvis types, presses Enter or presses the call button. A phone number you say aloud uses the official `whatsapp://` link. No sign-in. WhatsApp has no API for personal accounts. |
 | **LinkedIn** | Open your feed, profile, messages or a search. "Post on LinkedIn about X" opens the post box with the text written; **you press Post**. | Your browser. LinkedIn's posting API is only for approved partners. |
@@ -253,12 +270,12 @@ What each service allows is decided by the service, not by Jarvis:
 Jarvis does not scrape or automate LinkedIn or Instagram: that breaks their rules and can get an account restricted. To read a page you've opened, say "read what's on the screen".
 
 **Google setup (about five minutes, free).** Run `python -m app.main --connect google`. With no client file yet it prints these steps:
-1. Create a project at https://console.cloud.google.com/ and enable the **Gmail API**, **YouTube Data API v3** and **People API**.
+1. Create a project at https://console.cloud.google.com/ and enable the **Gmail API**, **YouTube Data API v3**, **People API** and **Google Calendar API**.
 2. OAuth consent screen: "External", add your own address as a test user, then **Publish app** (otherwise Google signs you out every 7 days). Google shows "hasn't verified this app" once; it's your own app, so choose Advanced > Go to Jarvis.
 3. Create an OAuth client of type **Desktop app**, download the JSON and save it as `data/jarvis_secrets/google_client.json`.
 4. Run `python -m app.main --connect google` again. Your browser asks you to approve; Jarvis then checks the connection and shows who you're signed in as.
 
-What Jarvis asks Google for: read mail, save drafts, send mail, read YouTube, read contacts. It cannot delete mail or post or change anything on YouTube. `--connect google-readonly` skips sending and drafting; `--connect google-disconnect` forgets the sign-in on this laptop (also revoke it at https://myaccount.google.com/permissions).
+What Jarvis asks Google for: read mail, save drafts, send mail, read YouTube, read contacts, read and add calendar events. It cannot delete mail or calendar events, or post or change anything on YouTube. `--connect google-readonly` skips sending and drafting; `--connect google-disconnect` forgets the sign-in on this laptop (also revoke it at https://myaccount.google.com/permissions).
 
 **Safety.**
 - Sending an email or a WhatsApp message **always asks first**, whatever `security.tool_overrides` or `auto_approve_max_risk` say. Only an explicit `block` stops it outright.
