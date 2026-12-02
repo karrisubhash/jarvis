@@ -28,6 +28,10 @@ quick:
   - {say: "Convert 5 miles to km", tool: calculate}
   - {say: "Good morning", tool: briefing}
   - {say: "What's the news?", tool: news}
+  # folders by name and websites as tabs (requests that failed in real use, 2026-11)
+  - {say: "Open the Projects folder.", tool: files, args: {action: open, path: projects folder}}
+  - {say: "Open my Projects folder in VS Code", tool: files, args: {action: open, path: projects folder, app: VS Code}}
+  - {say: "Close the YouTube.", tool: browser, args: {action: close_tab, target: youtube}}
   # messages and calls: understood without the model, with the message kept as spoken
   - {say: "Send hi to Chandu.", tool: whatsapp, args: {action: send, to: Chandu, text: Hi}}
   - {say: "Send high to Chandu Clg", tool: whatsapp, args: {action: send, to: Chandu Clg, text: Hi}}

@@ -185,6 +185,13 @@ cases:
     args: {system_info: [london]}
     max_rounds: 2
 
+  - id: folder-by-name
+    say: "Open File Explorer and go to my Projects folder"
+    must_call: [files]
+    args: {files: [open, projects]}
+    reply_lacks: ["full path", "which folder"]
+    max_rounds: 4
+
   - id: share-price
     say: "What's the share price of Infosys?"
     first: [lookup, more_tools]

@@ -48,6 +48,12 @@ _TRAIL = re.compile(r"(?:\s+(?:please|for me|now|jarvis|sir|thanks|thank you|rig
 _NEEDS_MODEL = re.compile(r"\b(and|then|after|also|it|this|that|them|those|these)\b")
 
 _NUM = r"(?P<n>\d{1,3})\s*(?:%|percent)?"
+# Folders the files tool knows by name ("open my Downloads folder" is just Downloads).
+_KNOWN_FOLDERS = {"desktop", "documents", "downloads", "pictures", "music", "videos", "home"}
+# Websites people close as if they were apps ("close YouTube"): they are browser tabs.
+_SITES = (r"youtube|gmail|google|instagram|facebook|linkedin|twitter|netflix|amazon|flipkart|chat ?gpt|claude|"
+          r"github|leetcode|wikipedia|reddit|hotstar|prime video|google docs|google drive|google meet|"
+          r"geeks ?for ?geeks|stack ?overflow|coursera|udemy|naukri")
 
 
 def clean(text: str) -> str:
@@ -97,6 +103,8 @@ class QuickCommands:
             # personal assistant: timers, alarms, reminders, lists, maths, news (no model needed)
             *self._assistant_rules(r),
             *self._chance_rules(r),
+            # folders by name ("open the Projects folder (in VS Code)"), before "go to <app>"
+            *self._folder_rules(r),
             # browser tabs and pages, before "go back a song" and "switch to <app>"
             *self._browser_rules(r),
             # volume
@@ -207,6 +215,33 @@ class QuickCommands:
              self._force_quit),
         ]
 
+    def _folder_rules(self, r):
+        name = r"(?:the |my |our )?(?P<name>[a-z0-9][a-z0-9 ._'-]{0,40}?)"
+        editor = r"(?P<app>vs code|visual studio code|vscode|v s code|code|file explorer|explorer)"
+        return [
+            (r(rf"(?:open|show|go to|take me to|navigate to|open up) {name} (?:folder|directory)(?: in {editor})?"),
+             lambda m: self._folder(m, kind_word=True)),
+            (r(rf"open {name} (?:folder |project )?in {editor}"), lambda m: self._folder(m, kind_word=False)),
+        ]
+
+    def _folder(self, m: re.Match[str], kind_word: bool) -> ToolCall | None:
+        """"open the Projects folder" -> files open "Projects folder": the files tool finds it by name."""
+        name = m["name"].strip(" .'")
+        if not name:
+            return None
+        path = name if name in _KNOWN_FOLDERS or not kind_word else f"{name} folder"
+        app = m["app"]
+        if app in ("file explorer", "explorer") or app is None:
+            return self._call("files", action="open", path=path)
+        return self._call("files", action="open", path=path, app="VS Code")
+
+    def _close_site(self, m: re.Match[str]) -> ToolCall | None:
+        """"close YouTube": a tab, unless that site is installed as an app."""
+        site = m["site"]
+        if self.resolver.confident(site) is not None:
+            return self._call("close_application", application=site)
+        return self._call("browser", action="close_tab", target=site)
+
     def _browser_rules(self, r):
         tab = r"(?:the |this |my |current |a )*tab"
         page = r"(?:this|the|current) (?:page|website|site|web ?page|article)"
@@ -216,6 +251,7 @@ class QuickCommands:
             (r(rf"open (?P<text>.+?) in (?:a )?new tab"), lambda m: self._call("browser", action="new_tab", text=m["text"])),
             (r(rf"close {tab}"), b("close_tab")),
             (r(r"close the (?P<t>.+?) tab"), lambda m: self._call("browser", action="close_tab", target=m["t"])),
+            (r(rf"close (?:the |my )?(?P<site>{_SITES})(?: (?:tab|page|website|site|window))?"), self._close_site),
             (r(r"(?:switch|go|change) (?:back )?to (?:the )?(?P<t>.+?) tab"),
              lambda m: self._call("browser", action="switch", target=m["t"])),
             (r(rf"(?:go back|back)(?: (?:a |one )?page)?|previous page|go back to the (?:last|previous) page"), b("back")),
