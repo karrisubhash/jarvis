@@ -77,7 +77,39 @@ def protected_pids() -> set[int]:
             proc = proc.parent()
     except psutil.Error:
         pass
+    return pids | console_host_pids()
+
+
+def console_host_pids() -> set[int]:
+    """The processes drawing Jarvis's console window. Started by a double-click, Jarvis's parent is
+    Explorer, yet its window belongs to Windows Terminal (or conhost), which is not an ancestor: on
+    2026-11-27 "close all windows" closed Windows Terminal and with it Jarvis. The console window
+    Windows gives Jarvis is owned by the terminal's real window (checked on Windows 11 with Windows
+    Terminal), so the owners of that window are protected too."""
+    if not HAVE_WIN32:
+        return set()
+    pids: set[int] = set()
+    try:
+        hwnd = ctypes.windll.kernel32.GetConsoleWindow()
+        candidates = [hwnd]
+        if hwnd:
+            candidates.append(win32gui.GetWindow(hwnd, win32con.GW_OWNER))
+            candidates.append(_root_owner(hwnd))
+        for handle in candidates:
+            if handle:
+                pid = win32process.GetWindowThreadProcessId(handle)[1]
+                if pid and pid != os.getpid():
+                    pids.add(pid)
+    except Exception:  # never let a lookup failure stop a tool; the parent walk above still applies
+        log.debug("Console window lookup failed", exc_info=True)
     return pids
+
+
+def _root_owner(hwnd: int) -> int:
+    get_ancestor = ctypes.windll.user32.GetAncestor
+    get_ancestor.restype = ctypes.c_void_p
+    get_ancestor.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+    return int(get_ancestor(hwnd, 3) or 0)  # 3 = GA_ROOTOWNER
 
 
 def _is_cloaked(hwnd: int) -> bool:
