@@ -83,6 +83,11 @@ class ToolExecutor:
         self._batch_pool = ThreadPoolExecutor(max_workers=16, thread_name_prefix="batch")
         self._gui_lock = threading.Lock()
         self._confirm_lock = threading.Lock()
+        # Actions with side effects that are under way, by (tool, arguments) -> task id. The same action asked
+        # for again while it runs (the user repeating "call Nogzai" when nothing seemed to happen) is refused
+        # instead of queuing a second call behind the first.
+        self._busy: dict[tuple[str, str], str] = {}
+        self._busy_lock = threading.Lock()
         self._allowed_tools: set[str] = set()  # tools the user said "don't ask me again" about
 
     def shutdown(self) -> None:
@@ -178,6 +183,42 @@ class ToolExecutor:
         except ValidationError as exc:
             return ToolResult.failure(_format_validation_error(exc), ErrorType.INVALID_COMMAND)
 
+        key = self._busy_key(tool, args)
+        if key is None:
+            return self._execute_validated(tool, args, call, task, step, cancel)
+        with self._busy_lock:
+            holder = self._busy.get(key)
+            if holder is not None and holder != task.id:
+                try:
+                    summary = tool.describe(args)
+                except Exception:
+                    summary = f"run {tool.name}"
+                log.info("Refused a repeat of an action still under way: %s", summary)
+                step.decision = "already running"
+                return ToolResult.failure(
+                    f"I'm already doing that ({summary}); it's still in progress.",
+                    ErrorType.INVALID_COMMAND, already_running=True)
+            self._busy[key] = task.id
+        try:
+            return self._execute_validated(tool, args, call, task, step, cancel)
+        finally:
+            with self._busy_lock:
+                if self._busy.get(key) == task.id:
+                    del self._busy[key]
+
+    @staticmethod
+    def _busy_key(tool: Tool, args) -> tuple[str, str] | None:
+        """What identifies "the same action": the tool and its arguments (case-insensitive). Lookups
+        (parallel_safe) may repeat freely."""
+        if tool.parallel_safe:
+            return None
+        try:
+            return tool.name, json.dumps(args.model_dump(mode="json"), sort_keys=True, default=str).casefold()
+        except Exception:
+            return None
+
+    def _execute_validated(self, tool: Tool, args, call: ToolCall, task: Task, step: TaskStep,
+                           cancel: CancelToken) -> ToolResult:
         # 2. Permission - deterministic, independent of the model. A tool may raise its
         #    risk for particular arguments but never lower it below its declared level.
         try:
