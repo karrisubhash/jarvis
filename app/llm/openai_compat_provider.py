@@ -190,6 +190,13 @@ class OpenAICompatProvider(LLMProvider):
         return self._api_key() is not None
 
     @property
+    def has_alternates(self) -> bool:
+        """It has other models to fall back on (Groq: the smaller gpt-oss-20b). A chain of services
+        first asks every service for its main model and only then lets one use an alternate, so a
+        busy Groq hands the request to Cerebras's identical model instead of Groq's weaker one."""
+        return any(m != self.settings.model for m in self.settings.fallback_models)
+
+    @property
     def _base(self) -> str:
         return self.settings.base_url.rstrip("/")
 
@@ -339,6 +346,22 @@ class OpenAICompatProvider(LLMProvider):
         if limit > 0:
             self._budget[model] = (remaining, limit, self._clock())
 
+    def _shortfall(self, model: str, estimate: int) -> tuple[float, float, float]:
+        """(seconds until `model` can take a request of `estimate` tokens, tokens available, per-minute
+        limit). 0 seconds = it can take it now. Nothing is waited for here."""
+        now = self._clock()
+        if self._limited.get(model, 0.0) > now:
+            return self._limited[model] - now, 0.0, 0.0
+        budget = self._budget.get(model)
+        if budget is None:
+            return 0.0, 0.0, 0.0
+        remaining, limit, stamp = budget
+        rate = limit / 60.0
+        available = min(limit, remaining + (now - stamp) * rate)
+        if available >= estimate or rate <= 0:
+            return 0.0, available, limit
+        return (estimate - available) / rate, available, limit
+
     def _cannot_take(self, model: str, estimate: int) -> bool:
         """True if this model can't take the request soon and a later model should. The token
         allowance refills steadily (limit/60 tokens a second), so when only a little is missing
@@ -347,15 +370,9 @@ class OpenAICompatProvider(LLMProvider):
         if self._limited.get(model, 0.0) > now:
             log.info("%s is limited for another %.0f s", model, self._limited[model] - now)
             return True
-        budget = self._budget.get(model)
-        if budget is None:
+        wait, available, limit = self._shortfall(model, estimate)
+        if wait <= 0:
             return False
-        remaining, limit, stamp = budget
-        rate = limit / 60.0
-        available = min(limit, remaining + (now - stamp) * rate)
-        if available >= estimate:
-            return False
-        wait = (estimate - available) / rate
         if wait <= _BUDGET_WAIT_S:
             log.info("%s: waiting %.1f s for token allowance rather than using a weaker model", model, wait)
             self._sleep(wait + 0.2)
@@ -447,7 +464,11 @@ class OpenAICompatProvider(LLMProvider):
                 raise LLMError(f"{self.name} returned invalid JSON", "server", retryable=True) from exc
         raise AssertionError("unreachable")
 
-    def generate(self, system: str, messages: Sequence[Message], tools: Sequence[ToolSpec]) -> LLMResponse:
+    def generate(self, system: str, messages: Sequence[Message], tools: Sequence[ToolSpec],
+                 *, main_only: bool = False) -> LLMResponse:
+        """One model turn. `main_only` (used by a chain's first pass): only the main model, and no
+        waiting for its token allowance or rate limit - a rate-limit error instead, so the chain can
+        ask the next service straight away."""
         body: dict[str, Any] = {
             **self.settings.extra_body,
             "model": self.settings.model,
@@ -462,6 +483,12 @@ class OpenAICompatProvider(LLMProvider):
         started = time.perf_counter()
         models = list(dict.fromkeys([self.settings.model, *self.settings.fallback_models]))
         estimate = len(json.dumps(body, ensure_ascii=False)) // 4
+        if main_only:
+            models = models[:1]
+            wait, _, _ = self._shortfall(models[0], estimate)
+            if wait > 0:
+                raise LLMError(f"{self.name} {models[0]} needs about {wait:.0f} s for its token allowance",
+                               "rate_limit", retryable=True, retry_after=wait)
         data: dict[str, Any] | None = None
         for index, model in enumerate(models):
             last = index == len(models) - 1
@@ -472,7 +499,7 @@ class OpenAICompatProvider(LLMProvider):
             waited = False
             while True:
                 try:
-                    data = self._post(body, wait_on_rate_limit=last and self.patient)
+                    data = self._post(body, wait_on_rate_limit=last and self.patient and not main_only)
                     break
                 except LLMError as exc:
                     if exc.kind == "rate_limit":

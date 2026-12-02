@@ -23,6 +23,8 @@ _COOLDOWN_S = {"rate_limit": 60, "billing": 3600, "auth": 3600, "network": 15, "
                "server": 30, "unavailable": 60, "bad_request": 0}
 # A service that rejected our credentials or has no credit can't succeed by trying again.
 _HOPELESS = {"auth", "billing"}
+# Failures that another model of the same service may get around (it has its own allowance).
+_CAPACITY = {"rate_limit", "server", "unavailable"}
 _MAX_COOLDOWN_S = 3600.0
 
 
@@ -59,11 +61,24 @@ class ChainProvider(LLMProvider):
         return order or list(range(len(self.providers)))
 
     def generate(self, system: str, messages: Sequence[Message], tools: Sequence[ToolSpec]) -> LLMResponse:
+        """Two passes. First every service with its main model, without waiting for any allowance; then,
+        if none could answer, the services that have alternate models (Groq's smaller one) the usual way.
+        So with Groq and Cerebras both set up, a busy Groq passes the request to Cerebras's identical
+        gpt-oss-120b at once, instead of waiting for Groq or answering with Groq's weaker model."""
         errors: list[LLMError] = []
-        for index in self._order():
+        order = self._order()
+        staged = [i for i in order if getattr(self.providers[i], "has_alternates", False)]
+        attempts = [(i, bool(staged) and i in staged) for i in order] + [(i, False) for i in staged]
+        first_failure: dict[int, str] = {}
+        for index, main_only in attempts:
             provider = self.providers[index]
+            if not main_only and first_failure.get(index, "rate_limit") not in _CAPACITY:
+                continue  # a bad key or a dead network won't be cured by a smaller model
             try:
-                response = provider.generate(system, messages, tools)
+                if main_only:
+                    response = provider.generate(system, messages, tools, main_only=True)
+                else:
+                    response = provider.generate(system, messages, tools)
             except LLMError as exc:
                 errors.append(exc)
                 if exc.retry_after is not None:
@@ -72,6 +87,11 @@ class ChainProvider(LLMProvider):
                     cooldown = float(_COOLDOWN_S.get(exc.kind, 30))
                 self._skip_until[index] = self._clock() + min(cooldown, _MAX_COOLDOWN_S)
                 self._skip_kind[index] = exc.kind
+                if main_only:
+                    first_failure[index] = exc.kind
+                    if exc.kind == "rate_limit":
+                        log.info("%s: main model busy (%s); asking the next service", provider.describe(), exc)
+                        continue
                 log.warning("%s failed (%s: %s); trying the next service", provider.describe(), exc.kind, exc)
                 continue
             self._skip_until.pop(index, None)
