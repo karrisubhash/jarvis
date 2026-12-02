@@ -22,6 +22,8 @@ import logging
 import os
 import re
 import shutil
+import subprocess
+import threading
 import time
 import uuid
 from collections import deque
@@ -29,7 +31,7 @@ from ctypes import wintypes
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, Literal, Mapping
+from typing import Any, Callable, Literal, Mapping
 
 from pydantic import ConfigDict, Field, field_validator
 
@@ -310,14 +312,15 @@ class FilesArgs(ToolArgs):
     # Content must keep its whitespace (a trailing newline matters); path-like fields are stripped below.
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=False)
 
-    action: Action = Field(..., description="What to do.")
+    action: Action
     path: str = Field(..., min_length=1, max_length=500,
-                      description="File or folder: 'Desktop', 'Documents\\a.txt', or a full path.")
+                      description="'Desktop', 'Documents\\a.txt', a full path, or a name to open.")
     content: str | None = Field(None, max_length=MAX_CONTENT_CHARS, description="Text for write/append.")
-    destination: str | None = Field(None, max_length=500, description="Target for copy/move (rename = move).")
-    pattern: str | None = Field(None, max_length=100, description="For find: '*.pdf' or part of a name.")
+    destination: str | None = Field(None, max_length=500, description="copy/move target (rename = move).")
+    pattern: str | None = Field(None, max_length=100, description="find: '*.pdf' or part of a name.")
+    app: str = Field("", max_length=60, description="open: in this app.")
 
-    @field_validator("path", "destination", "pattern", mode="after")
+    @field_validator("path", "destination", "pattern", "app", mode="after")
     @classmethod
     def _strip(cls, value: str | None) -> str | None:
         return value.strip() if isinstance(value, str) else value
@@ -328,6 +331,11 @@ class FilesArgs(ToolArgs):
 # ---------------------------------------------------------------------------
 
 _FILE_ATTRIBUTE_HIDDEN_SYSTEM = 0x2 | 0x4
+
+
+def _start_with(program: str, argument: str, cwd: str) -> None:
+    """Open `argument` (a file or folder) with `program` (an .exe or a Start-menu shortcut)."""
+    os.startfile(program, arguments=subprocess.list2cmdline([argument]), cwd=cwd)
 
 
 def _is_hidden(st: os.stat_result) -> bool:
@@ -434,6 +442,31 @@ class _Plan:
     dst: Path | None
     risk: RiskLevel
     blocked: str = ""  # key into _REASON_TEXT when risk is RESTRICTED
+    others: tuple[Path, ...] = ()  # open by name: other places with an equally good match
+
+
+# Opening "my resume" or "the Projects folder" by name: where to look, how deep, for how long.
+NAME_SEARCH_DEPTH = 4
+NAME_SEARCH_BUDGET_S = 2.5
+_NAME_CACHE_S = 20.0
+_KIND_WORDS = {"folder": True, "directory": True, "file": False, "document": False}
+# Programs that would run a file instead of showing it: never used to "open X in <app>".
+_RUNNERS = {"cmd.exe", "powershell.exe", "pwsh.exe", "powershell_ise.exe", "wscript.exe", "cscript.exe",
+            "mshta.exe", "python.exe", "pythonw.exe", "py.exe", "pyw.exe", "node.exe", "rundll32.exe",
+            "regsvr32.exe", "wsl.exe", "bash.exe", "sh.exe", "git-bash.exe", "wt.exe", "windowsterminal.exe",
+            "openconsole.exe", "conhost.exe", "msiexec.exe", "regedit.exe", "reg.exe", "java.exe", "javaw.exe",
+            "schtasks.exe", "taskschd.msc", "mmc.exe", "control.exe"}
+_RUNNER_NAMES = ("powershell", "command prompt", "terminal", "python", "node.js", "bash", "registry", "console")
+
+
+def _bare_name(raw: str) -> bool:
+    """'Projects', 'my resume', 'budget.xlsx': a name to look for, not a path."""
+    text = raw.strip()
+    return bool(text) and len(text) <= 80 and not re.search(r"[\\/:%~]", text)
+
+
+def _words(text: str) -> set[str]:
+    return set(re.findall(r"[^\W_]+", text.casefold()))
 
 
 _SKIP_DIRS = {"node_modules", ".git", "__pycache__", ".venv", "appdata"}
@@ -442,19 +475,24 @@ _SKIP_DIRS = {"node_modules", ".git", "__pycache__", ".venv", "appdata"}
 class FilesTool(Tool):
     name = "files"
     description = ("Files and folders: list, read, find, info, write, append, mkdir, copy, move/rename, "
-                   "delete (Recycle Bin), open. Paths: Desktop, Documents\\a.txt, a full path, or relative to home.")
+                   "delete (Recycle Bin), open (a path, or just a name: it is searched for).")
     risk_level = RiskLevel.READ_ONLY  # raised per action and target in assess_risk
     Args = FilesArgs
     timeout_s = 60
 
     def __init__(self, home: Path | None = None, folders: Mapping[str, Path] | None = None,
                  opener: Callable[[str], None] | None = None, recycler: Callable[[Path], None] | None = None,
-                 find_budget_s: float = FIND_BUDGET_S):
+                 find_budget_s: float = FIND_BUDGET_S, resolver: Any = None,
+                 launcher: Callable[[str, str, str], None] | None = None):
         self._home = (Path(home) if home is not None else Path.home()).resolve()
         self._folders = None if folders is None else {k.lower(): Path(v) for k, v in folders.items()}
         self._open = opener or os.startfile
         self._recycle = recycler or recycle
         self._find_budget_s = find_budget_s
+        self._resolver = resolver  # an AppResolver, for "open X in VS Code"
+        self._launch = launcher or _start_with  # (program, argument, working folder)
+        self._names: dict[str, tuple[float, tuple[Path | None, tuple[Path, ...]]]] = {}
+        self._names_lock = threading.Lock()
 
     # -- resolution and policy ---------------------------------------------------------
 
@@ -469,6 +507,12 @@ class FilesTool(Tool):
     def _plan(self, args: FilesArgs) -> _Plan:
         action = args.action
         src = self.resolve(args.path)
+        others: tuple[Path, ...] = ()
+        if action == "open" and not src.exists() and _bare_name(args.path):
+            # "open the Projects folder", "open my resume": look for it in the usual folders.
+            found, others = self.find_by_name(args.path)
+            if found is not None:
+                src = found
         dst: Path | None = None
         if action in ("copy", "move"):
             if not args.destination:
@@ -504,7 +548,7 @@ class FilesTool(Tool):
             risk = RiskLevel.SENSITIVE
         if risk < RiskLevel.SENSITIVE and action in ("write", "copy") and _runs_by_itself(dst if action == "copy" else src):
             risk = RiskLevel.SENSITIVE  # planting a script or a Startup entry is not a harmless new file
-        return _Plan(action, src, dst, risk)
+        return _Plan(action, src, dst, risk, others=others)
 
     def assess_risk(self, args: FilesArgs) -> RiskLevel:
         try:
@@ -871,6 +915,130 @@ class FilesTool(Tool):
     def _do_open(self, plan: _Plan, args: FilesArgs, ctx: ToolContext) -> ToolResult:
         path = plan.src
         if not path.exists():
+            if _bare_name(args.path):
+                return ToolResult.failure(
+                    f"I couldn't find anything called {args.path.strip()} in your Desktop, Documents, Downloads or "
+                    "home folders.", ErrorType.NOT_FOUND, searched=True)
             return self._missing(path)
+        where = self._where(path)
+        also = ""
+        if plan.others:
+            also = " There's also " + " and ".join(self._where(p) for p in plan.others[:2]) + "."
+        data = {"path": str(path), "verified": False, "also": [str(p) for p in plan.others]}
+        if args.app:
+            app, problem = self._app_for(args.app)
+            if problem is not None:
+                return problem
+            self._launch(app.launch, str(path), str(path if path.is_dir() else path.parent))
+            return ToolResult.success(f"Asked {app.name} to open {where}.{also}", app=app.name, **data)
         self._open(str(path))
-        return ToolResult.success(f"Asked Windows to open {_label(path)}.", path=str(path), verified=False)
+        return ToolResult.success(f"Asked Windows to open {where}.{also}", **data)
+
+    def _where(self, path: Path) -> str:
+        """'Documents\\Projects' rather than a full path, when it is under the home folder."""
+        try:
+            return str(path.relative_to(self._home))
+        except ValueError:
+            return str(path)
+
+    def _app_for(self, name: str) -> tuple[Any, ToolResult | None]:
+        if self._resolver is None:
+            return None, ToolResult.failure("I can't choose the app here; I'll open it with its usual app.",
+                                            ErrorType.INVALID_COMMAND)
+        target = self._resolver.resolve(name)
+        if target is None:
+            return None, ToolResult.failure(f"I couldn't find an app called {name}.", ErrorType.NOT_FOUND)
+        programs = {Path(target.launch or "").name.lower(), *(p.lower() for p in target.processes)}
+        if (programs & _RUNNERS or any(word in target.name.casefold() for word in _RUNNER_NAMES)
+                or target.risk >= RiskLevel.SENSITIVE):
+            return None, ToolResult.failure(
+                f"I won't open things with {target.name}: it would run them rather than show them.",
+                ErrorType.PERMISSION_DENIED)
+        if target.kind not in ("exe", "shortcut") or not target.launch:
+            return None, ToolResult.failure(
+                f"{target.name} can't be handed a file from here. I can open it with its usual app instead.",
+                ErrorType.INVALID_COMMAND)
+        return target, None
+
+    # -- open by name -------------------------------------------------------------------
+
+    def find_by_name(self, raw: str) -> tuple[Path | None, tuple[Path, ...]]:
+        """The best match for a spoken name in Desktop, Documents, Downloads and home (a few levels
+        deep), and other equally good matches. Cached briefly: risk, description and execution all ask."""
+        query = " ".join(raw.strip().strip("\"'").split()).casefold()
+        query = re.sub(r"^(?:the|my|our)\s+", "", query)
+        now = _monotonic()
+        with self._names_lock:
+            hit = self._names.get(query)
+            if hit is not None and now - hit[0] < _NAME_CACHE_S:
+                return hit[1]
+        result = self._search_name(query)
+        with self._names_lock:
+            if len(self._names) > 50:
+                self._names.clear()
+            self._names[query] = (_monotonic(), result)
+        return result
+
+    def _search_name(self, query: str) -> tuple[Path | None, tuple[Path, ...]]:
+        base, want_dir = query, None
+        parts = query.rsplit(" ", 1)
+        if len(parts) == 2 and parts[1] in _KIND_WORDS:
+            base, want_dir = parts[0], _KIND_WORDS[parts[1]]
+        wanted = _words(base)
+        if not wanted:
+            return None, ()
+        folders = self.folders
+        roots: list[Path] = []
+        for key in ("desktop", "documents", "downloads", "home"):
+            root = folders.get(key)
+            if root is not None and Path(root).is_dir() and all(_parts(Path(root)) != _parts(r) for r in roots):
+                roots.append(Path(root))
+        deadline = _monotonic() + NAME_SEARCH_BUDGET_S
+        scored: list[tuple[float, int, float, Path]] = []
+        visited: set[tuple[str, ...]] = set()
+        for root in roots:
+            queue: deque[tuple[Path, int]] = deque([(root, 0)])
+            while queue and _monotonic() < deadline:
+                folder, depth = queue.popleft()
+                key = _parts(folder)
+                if key in visited:
+                    continue
+                visited.add(key)
+                try:
+                    scan = os.scandir(folder)
+                except OSError:
+                    continue
+                with scan:
+                    for entry in scan:
+                        try:
+                            st = entry.stat(follow_symlinks=False)
+                            is_dir = entry.is_dir(follow_symlinks=False)
+                        except OSError:
+                            continue
+                        if _is_hidden(st) or entry.name.startswith("."):
+                            continue
+                        child = Path(entry.path)
+                        if credential_reason(child):
+                            continue
+                        lowered = entry.name.casefold()
+                        stem = lowered if is_dir else os.path.splitext(lowered)[0]
+                        if want_dir is None or want_dir == is_dir:
+                            if lowered in (query, base) or stem in (query, base):
+                                score = 3.0
+                            elif wanted <= _words(stem):
+                                score = 2.0
+                            else:
+                                score = 0.0
+                            if score and not is_dir and _runs_by_itself(child):
+                                score -= 0.5  # a document before a program with the same name
+                            if score:
+                                scored.append((score, -depth, st.st_mtime, child))
+                        if (is_dir and depth + 1 < NAME_SEARCH_DEPTH and lowered not in _SKIP_DIRS
+                                and not self._is_link(entry)):
+                            queue.append((child, depth + 1))
+        if not scored:
+            return None, ()
+        scored.sort(key=lambda item: (item[0], item[1], item[2]), reverse=True)
+        best = scored[0]
+        others = tuple(item[3] for item in scored[1:] if item[0] == best[0])[:3]
+        return best[3], others

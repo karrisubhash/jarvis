@@ -120,7 +120,7 @@ def build_default_registry(settings) -> ToolRegistry:
     def files():
         from app.tools.files import FilesTool
 
-        return [FilesTool()]
+        return [FilesTool(resolver=resolver)]  # the resolver finds the app for "open X in VS Code"
 
     def terminal():
         from app.tools.terminal import ClaudeCodeTool, RunCommandTool
