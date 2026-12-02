@@ -60,9 +60,17 @@ def has_key(settings: Settings) -> bool:
 
 
 def load_saved(settings: Settings) -> None:
-    """Put the saved key into the environment (unless one is set already), and use its service
-    when the configured one has no key."""
+    """Put the saved keys into the environment (unless set already), and use the main key's service
+    when the configured one has no key. Extra keys (`--add-key`) become the fallback services."""
     data = _read(settings)
+    for extra, protected in _extra(data).items():
+        env = _env_name(settings, extra)
+        if not os.environ.get(env):
+            value = unprotect(protected)
+            if value:
+                os.environ[env] = value
+            else:
+                log.warning("The saved %s key can't be read by this Windows account; skipping it", LABELS[extra])
     name = data.get("provider")
     if name not in LABELS:
         return
@@ -77,14 +85,52 @@ def load_saved(settings: Settings) -> None:
         settings.llm.provider = name
 
 
-def save(settings: Settings, name: str, key: str) -> None:
-    """Raises ProtectionError (and writes nothing) when Windows can't encrypt the key."""
-    protected = protect(key)
+def _extra(data: dict[str, Any]) -> dict[str, str]:
+    """The extra keys in a saved file, by service (still encrypted). Files from before there could be
+    several keys have none."""
+    more = data.get("more")
+    if not isinstance(more, dict):
+        return {}
+    return {name: value for name, value in more.items()
+            if name in LABELS and name != data.get("provider") and isinstance(value, str) and value}
+
+
+def saved_services(settings: Settings) -> list[str]:
+    """The services with a saved key, the main one first."""
+    data = _read(settings)
+    main = [data["provider"]] if data.get("provider") in LABELS else []
+    return main + sorted(_extra(data))
+
+
+def _write(settings: Settings, data: dict[str, Any]) -> None:
     path = _file(settings)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"provider": name, "key": protected}, indent=2), encoding="utf-8")
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
     tmp.replace(path)
+
+
+def save(settings: Settings, name: str, key: str) -> None:
+    """Save `key` as the main key; extra keys already saved are kept.
+    Raises ProtectionError (and writes nothing) when Windows can't encrypt the key."""
+    protected = protect(key)
+    more = {k: v for k, v in _extra(_read(settings)).items() if k != name}
+    data: dict[str, Any] = {"provider": name, "key": protected}
+    if more:
+        data["more"] = more
+    _write(settings, data)
+
+
+def save_extra(settings: Settings, name: str, key: str) -> None:
+    """Save `key` for an extra service. With no main key yet, or for the main key's own service, it
+    becomes (or replaces) the main key. Raises ProtectionError (writing nothing) like `save`."""
+    data = _read(settings)
+    if data.get("provider") not in LABELS or data.get("provider") == name:
+        save(settings, name, key)
+        return
+    protected = protect(key)
+    data["more"] = {**_extra(data), name: protected}
+    _write(settings, data)
 
 
 def verify(settings: Settings, name: str, key: str, timeout_s: float = 15) -> bool | None:
@@ -102,14 +148,29 @@ def verify(settings: Settings, name: str, key: str, timeout_s: float = 15) -> bo
         return None
 
 
+ADD_STEPS = """
+Each free AI service allows only so many words a minute. With a second (and third) service, Jarvis
+moves to the next one when the first is busy, instead of waiting or using a weaker model.
+Free keys that work here:
+  - Cerebras (same model as Groq):  https://cloud.cerebras.ai  -> API Keys   (starts with csk-)
+  - Google Gemini:                  https://aistudio.google.com/apikey       (starts with AIza)
+  - OpenRouter (free models):       https://openrouter.ai/keys               (starts with sk-or-)
+Paste one key here with right-click or Ctrl+V and press Enter. It stays hidden while you paste.
+Keys are kept encrypted on this PC and each is only ever sent to its own AI service."""
+
+
 def ask_for_key(settings: Settings, ask: Callable[[str], str] = ask_secret,
-                check: Callable[[Settings, str, str], bool | None] = verify) -> bool:
-    """Ask for a key until one is accepted (three tries). True once one is saved and in use."""
-    print("\nJarvis works with your own AI key. Getting a free one takes a minute:\n"
-          f"  1. Open {SIGN_UP} and sign in.\n"
-          "  2. Choose 'Create API Key', give it any name, and copy the key (it starts with gsk_).\n"
-          "  3. Paste it here with right-click or Ctrl+V and press Enter. It stays hidden while you paste.\n"
-          "The key is kept on this PC and is only ever sent to the AI service.")
+                check: Callable[[Settings, str, str], bool | None] = verify, add: bool = False) -> bool:
+    """Ask for a key until one is accepted (three tries). True once one is saved and in use.
+    With `add`, the key is kept as an extra service next to the main one (`--add-key`)."""
+    if add:
+        print(ADD_STEPS)
+    else:
+        print("\nJarvis works with your own AI key. Getting a free one takes a minute:\n"
+              f"  1. Open {SIGN_UP} and sign in.\n"
+              "  2. Choose 'Create API Key', give it any name, and copy the key (it starts with gsk_).\n"
+              "  3. Paste it here with right-click or Ctrl+V and press Enter. It stays hidden while you paste.\n"
+              "The key is kept on this PC and is only ever sent to the AI service.")
     for _ in range(3):
         try:
             key = clean_secret(ask("API key: "))
@@ -129,14 +190,18 @@ def ask_for_key(settings: Settings, ask: Callable[[str], str] = ask_secret,
             print(f"{label} didn't accept that key. Copy the whole key again and paste it.")
             continue
         try:
-            save(settings, name, key)
+            (save_extra if add else save)(settings, name, key)
             kept = "Saved"
         except ProtectionError:
             kept = "Using (NOT saved: Windows can't encrypt it on this PC, so you'll be asked again next time)"
         os.environ[_env_name(settings, name)] = key
-        settings.llm.provider = name
+        if not add or saved_services(settings)[:1] == [name]:
+            settings.llm.provider = name
         note = "" if ok else f" (couldn't reach {label} to check it - no internet?)"
         print(f"{kept} your {label} key ending in ...{key[-4:]}{note}.")
+        if add:
+            names = [LABELS[n] for n in saved_services(settings)] or [label]
+            print(f"Jarvis now uses: {' -> '.join(names)} (the next one when one is busy). Restart Jarvis to use it.")
         return True
     return False
 
@@ -145,4 +210,11 @@ def run_set_key(settings: Settings) -> int:
     if ask_for_key(settings):
         return 0
     print("No key saved; the previous one (if any) is unchanged.")
+    return 1
+
+
+def run_add_key(settings: Settings) -> int:
+    if ask_for_key(settings, add=True):
+        return 0
+    print("No key added; the keys you had are unchanged.")
     return 1

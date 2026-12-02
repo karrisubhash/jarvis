@@ -40,8 +40,9 @@ Also in this folder
 -------------------
   Type instead of talk.bat   type your requests (no microphone needed)
   Change API key.bat         paste a different AI key
+  Add another AI key.bat     add a free Cerebras or Gemini key: Jarvis switches to it when the first is busy
   Sign out of this PC.bat    sign this PC out of your account
   Check setup.bat            checks the AI key, the sign-in, the microphone and the voice
 
 Your sign-in, key and settings are kept for your Windows account only, in %LOCALAPPDATA%\Jarvis.
-Your API key is only ever sent to the AI service (Groq), never to anyone else.
+Each API key is only ever sent to its own AI service (Groq, Cerebras...), never to anyone else.

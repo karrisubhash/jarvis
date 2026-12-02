@@ -362,6 +362,8 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--logout", action="store_true", help="sign this device out of the license server")
     mode.add_argument("--set-key", action="store_true",
                       help="paste your own AI key (a free Groq key); it is kept encrypted on this PC")
+    mode.add_argument("--add-key", action="store_true",
+                      help="add another free AI key (Cerebras, Gemini, OpenRouter): used when the first is busy")
     mode.add_argument("--eval", choices=["offline", "live"],
                       help="accuracy scorecard: offline = phrase checks (no API); live = the real model with stub tools")
     parser.add_argument("--cases", metavar="IDS",
@@ -394,6 +396,8 @@ def main(argv: list[str] | None = None) -> int:
         return licensing.run_logout(settings)
     if args.set_key:
         return apikeys.run_set_key(settings)
+    if args.add_key:
+        return apikeys.run_add_key(settings)
     if args.setup_voice:
         return run_setup_voice(settings)
 

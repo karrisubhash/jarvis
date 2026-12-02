@@ -57,6 +57,7 @@ Before deleting, sending or other risky actions, Jarvis asks you first.
 |---|---|
 | **Type instead of talk.bat** | Type your requests instead of speaking (no microphone needed) |
 | **Change API key.bat** | Paste a different AI key |
+| **Add another AI key.bat** | Add a free Cerebras, Gemini or OpenRouter key. Each free service allows only so much a minute; with two, Jarvis switches to the other when one is busy instead of waiting |
 | **Sign out of this PC.bat** | Signs this PC out of your account |
 | **Check setup.bat** | Checks the AI key, the sign-in, the microphone and the voice |
 
