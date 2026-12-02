@@ -24,6 +24,7 @@ from app.tools.base import Tool, ToolArgs, ToolContext, ToolResult
 from app.tools.files import credential_reason, is_system_location, known_folders, resolve_path
 
 READ_CHARS = 6000
+MAX_READ_START = 5_000_000  # paging stops here (about 1,500 book pages)
 MAX_CONTENT_CHARS = 20_000
 MAX_ROWS = 2000
 MAX_COLUMNS = 50
@@ -81,6 +82,7 @@ class DocumentArgs(ToolArgs):
     name: str | None = Field(None, max_length=200, description="File name.")
     folder: str | None = Field(None, max_length=300, description="Default Documents.")
     path: str | None = Field(None, max_length=500, description="File to read.")
+    start: int = Field(0, ge=0, le=MAX_READ_START, description="read: resume at next_start.")
     title: str | None = Field(None, max_length=200, description="Heading, first slide or sheet name.")
     content: str | None = Field(None, max_length=MAX_CONTENT_CHARS,
                                 description="Lines: # heading, - bullet, 1. item, **bold**.")
@@ -156,7 +158,7 @@ class _CreatePlan:
 class DocumentTool(Tool):
     name = "document"
     description = ("Create a Word, Excel, PowerPoint, text, markdown or CSV file from content you write, or read "
-                   "one. Saves in Documents unless a folder is given.")
+                   "one or a PDF. Saves in Documents unless a folder is given.")
     risk_level = RiskLevel.READ_ONLY  # raised per action in assess_risk
     Args = DocumentArgs
     timeout_s = 60
@@ -393,7 +395,7 @@ class DocumentTool(Tool):
         name = raw.strip().strip("\"'")
         candidates = [name]
         if Path(name).suffix.lower() not in office.READABLE_SUFFIXES:
-            candidates = [name + ext for ext in (".docx", ".xlsx", ".pptx", ".txt", ".md", ".csv")] + [name]
+            candidates = [name + ext for ext in (".docx", ".xlsx", ".pptx", ".pdf", ".txt", ".md", ".csv")] + [name]
         folders = self.folders
         for key in ("documents", "desktop", "downloads", "home"):
             base = folders.get(key)
@@ -416,17 +418,31 @@ class DocumentTool(Tool):
         if path.stat().st_size > MAX_FILE_BYTES:
             return ToolResult.failure(f"{path.name} is too big for me to read.", ErrorType.INVALID_COMMAND)
         ctx.cancel.raise_if_cancelled()
-        text, complete = office.read_document(path)
+        start = args.start
+        # Collect just past the part asked for, so "is there more?" is known without reading it all.
+        text, complete = office.read_document(path, limit=max(office.READ_LIMIT, start + READ_CHARS + 1))
         if not text.strip():
-            return ToolResult.success(f"{path.name} has no text in it.", path=str(path), content="")
-        shown = _cut(text, READ_CHARS)
-        if len(shown) < len(text) or not complete:
-            total = f"{len(text)} characters" if complete else "a long document"
+            scanned = " It may be scanned pictures of pages; open it and ask me to look at the screen."                 if path.suffix.lower() in office.PDF_SUFFIXES else ""
+            return ToolResult.success(f"{path.name} has no text in it.{scanned}", path=str(path), content="")
+        if start >= len(text):
+            return ToolResult.success(f"That's the end of {path.name}: it has {len(text)} characters.",
+                                      path=str(path), content="", truncated=False)
+        rest = text[start:]
+        shown = _cut(rest, READ_CHARS)
+        end = start + len(shown)
+        more = len(shown) < len(rest) or not complete
+        total = f"{len(text)} characters" if complete else "a long document"
+        if start:
+            message = f"Read {path.name}, characters {start} to {end} of {total}."
+        elif more:
             message = f"Read {path.name}. It's long, so this is the first {len(shown)} characters of {total}."
         else:
             message = f"Read {path.name}, {len(text)} characters."
-        result = ToolResult.success(message, path=str(path), content=shown,
-                                    truncated=len(shown) < len(text) or not complete)
+        data: dict[str, Any] = {"path": str(path), "content": shown.lstrip(), "truncated": more}
+        if more:
+            data["next_start"] = end
+            message += f" For more, read again with start={end}."
+        result = ToolResult.success(message, **data)
         result.untrusted = True
         return result
 

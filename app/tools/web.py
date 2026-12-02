@@ -564,6 +564,7 @@ class WebArgs(ToolArgs):
     queries: list[Annotated[str, Field(min_length=1, max_length=300)]] | None = Field(
         None, min_length=1, max_length=4, description="Up to 4 searches at once, instead of query.")
     url: str | None = Field(None, max_length=500, description="Page address, for read.")
+    start: int = Field(0, ge=0, le=_MAX_PAGE_BYTES, description="read: from next_start.")
 
     @model_validator(mode="after")
     def _one_kind_of_search(self) -> "WebArgs":
@@ -605,7 +606,7 @@ class WebTool(Tool):
                 if args.queries:
                     return self._search_many(args.queries, budget)
                 return self._search(args.query or "", budget)
-            return self._read(args.url or "", budget)
+            return self._read(args.url or "", budget, args.start)
         except FetchError as exc:
             return ToolResult.failure(exc.message, exc.error_type)
 
@@ -712,7 +713,7 @@ class WebTool(Tool):
 
     # -- read -----------------------------------------------------------------
 
-    def _read(self, raw_url: str, budget: Budget) -> ToolResult:
+    def _read(self, raw_url: str, budget: Budget, start: int = 0) -> ToolResult:
         try:
             url = normalize_url(raw_url)
         except ToolError as exc:
@@ -722,11 +723,23 @@ class WebTool(Tool):
         title, text = extract_text(page.text())
         if not text:
             return ToolResult.failure("That page has no readable text.", ErrorType.NOT_FOUND)
-        body, truncated = _cut(text, self.max_chars)
         label = title or urlsplit(page.url).hostname or "the page"
-        message = f"Read {label}." + (f" Only the first {self.max_chars} characters are included." if truncated else "")
-        return self._untrusted(ToolResult.success(
-            message, url=page.url, title=title, text=body, truncated=truncated))
+        if start >= len(text):
+            return self._untrusted(ToolResult.success(
+                f"That's the end of {label}: it has {len(text)} characters.", url=page.url, title=title,
+                text="", truncated=False))
+        body, truncated = _cut(text[start:], self.max_chars)
+        end = start + len(body)
+        if start:
+            message = f"Read {label}, characters {start} to {end} of {len(text)}."
+        else:
+            message = f"Read {label}." + (f" Only the first {self.max_chars} characters are included."
+                                          if truncated else "")
+        data: dict[str, Any] = {"url": page.url, "title": title, "text": body.lstrip(), "truncated": truncated}
+        if truncated:
+            data["next_start"] = end
+            message += f" For more, read again with start={end}."
+        return self._untrusted(ToolResult.success(message, **data))
 
     @staticmethod
     def _untrusted(result: ToolResult) -> ToolResult:

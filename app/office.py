@@ -1065,10 +1065,10 @@ WORD_SUFFIXES = {".docx", ".docm", ".dotx", ".dotm"}
 EXCEL_SUFFIXES = {".xlsx", ".xlsm", ".xltx", ".xltm"}
 POWERPOINT_SUFFIXES = {".pptx", ".pptm", ".ppsx", ".potx"}
 TEXT_SUFFIXES = {".txt", ".md", ".markdown", ".csv", ".tsv"}
-READABLE_SUFFIXES = WORD_SUFFIXES | EXCEL_SUFFIXES | POWERPOINT_SUFFIXES | TEXT_SUFFIXES
+PDF_SUFFIXES = {".pdf"}
+READABLE_SUFFIXES = WORD_SUFFIXES | EXCEL_SUFFIXES | POWERPOINT_SUFFIXES | TEXT_SUFFIXES | PDF_SUFFIXES
 
 _UNSUPPORTED = {
-    ".pdf": "I can't read PDF files yet.",
     ".doc": "I can't read old Word .doc files yet, only .docx.",
     ".xls": "I can't read old Excel .xls files yet, only .xlsx.",
     ".ppt": "I can't read old PowerPoint .ppt files yet, only .pptx.",
@@ -1416,6 +1416,37 @@ def _read_plain(path: Path, out: _Collector) -> None:
         out.add(line)
 
 
+def _read_pdf(path: Path, out: _Collector) -> None:
+    """Text of each page, headed "[Page n of N]" so answers can say where something is. Scanned pages
+    (pictures of text) have no text layer and come back empty."""
+    try:
+        from pypdf import PdfReader
+    except ImportError as exc:
+        raise OfficeError("Reading PDFs needs the pypdf package: run pip install pypdf.") from exc
+    try:
+        reader = PdfReader(str(path))
+        if reader.is_encrypted:
+            try:
+                opened = reader.decrypt("")  # many PDFs are "encrypted" with an empty password
+            except Exception:
+                opened = 0
+            if not opened:
+                raise OfficeError(f"{path.name} is password protected, so I can't read it.")
+        total = len(reader.pages)
+        for number, page in enumerate(reader.pages, 1):
+            text = (page.extract_text() or "").strip()
+            if not text:
+                continue
+            out.add(f"[Page {number} of {total}]")
+            for line in text.splitlines():
+                out.add(line)
+            out.add("")
+    except (OfficeError, _Full):
+        raise
+    except Exception as exc:  # pypdf raises many kinds of error for damaged files
+        raise OfficeError(f"{path.name} isn't a readable PDF. It may be damaged.") from exc
+
+
 _READERS = (
     (WORD_SUFFIXES, "Word", _read_docx),
     (EXCEL_SUFFIXES, "Excel", _read_xlsx),
@@ -1434,10 +1465,12 @@ def read_document(path: Path, limit: int = READ_LIMIT) -> tuple[str, bool]:
     try:
         if suffix in TEXT_SUFFIXES:
             _read_plain(path, out)
+        elif suffix in PDF_SUFFIXES:
+            _read_pdf(path, out)
         else:
             reader = next(((label, fn) for suffixes, label, fn in _READERS if suffix in suffixes), None)
             if reader is None:
-                raise OfficeError("I can only read Word, Excel, PowerPoint, text, markdown and CSV files.")
+                raise OfficeError("I can only read Word, Excel, PowerPoint, PDF, text, markdown and CSV files.")
             label, fn = reader
             try:
                 with zipfile.ZipFile(path) as zf:

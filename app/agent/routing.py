@@ -67,7 +67,7 @@ _TRIGGERS: dict[str, re.Pattern[str]] = {
         r"not responding|force (?:quit|close)|kill|end task|cpu|ram|memory usage|processes)\b", re.I),
     "docs": re.compile(
         r"\b(word|ms word|excel|powerpoint|power point|ppt|slides?|presentation|deck|spreadsheet|sheet|workbook|"
-        r"documents?|docx?|xlsx?|pptx?|csv|letter|essay|report|resume|cv|invoice|table|memo|wps)\b", re.I),
+        r"documents?|docx?|xlsx?|pptx?|pdfs?|csv|letter|essay|report|resume|cv|invoice|table|memo|wps)\b", re.I),
     "routines": re.compile(
         r"\b(routines?|macros?|(?:\w+ )?mode|automate|automation|when i say|"
         r"every (?:day|morning|evening|night|weekday|weekend|monday|tuesday|wednesday|thursday|friday|saturday|"

@@ -42,6 +42,8 @@ log = logging.getLogger("jarvis.tools.files")
 MAX_CONTENT_CHARS = 100_000
 READ_CHARS = 6000
 READ_BYTES_CAP = 2_000_000
+# Read through app.office (text inside a container), not as raw bytes.
+_DOCUMENT_SUFFIXES = frozenset({".pdf", ".docx", ".docm", ".xlsx", ".xlsm", ".pptx", ".pptm"})
 LIST_LIMIT = 50
 FIND_LIMIT = 30
 FIND_BUDGET_S = 8.0
@@ -616,6 +618,8 @@ class FilesTool(Tool):
             return self._missing(path)
         if path.is_dir():
             return ToolResult.failure(f"{_label(path)} is a folder, not a file.", ErrorType.INVALID_COMMAND)
+        if path.suffix.lower() in _DOCUMENT_SUFFIXES:
+            return self._read_document(path, ctx)
         size = path.stat().st_size
         with open(path, "rb") as handle:
             raw = handle.read(READ_BYTES_CAP + 1)
@@ -642,6 +646,29 @@ class FilesTool(Tool):
             message = f"Read {_label(path)} ({len(text)} characters)."
         return self._untrusted(ToolResult.success(message, path=str(path), content=shown,
                                                   truncated=len(shown) < len(text) or oversized))
+
+    def _read_document(self, path: Path, ctx: ToolContext) -> ToolResult:
+        """PDF, Word, Excel and PowerPoint files hold their text inside a container, so reading their
+        bytes as text gives gibberish. They go through the document reader instead."""
+        from app import office
+
+        if path.stat().st_size > 100_000_000:
+            return ToolResult.failure(f"{_label(path)} is too big for me to read.", ErrorType.INVALID_COMMAND)
+        ctx.cancel.raise_if_cancelled()
+        try:
+            text, complete = office.read_document(path)
+        except office.OfficeError as exc:
+            return ToolResult.failure(str(exc), ErrorType.INVALID_COMMAND)
+        if not text.strip():
+            return ToolResult.success(f"{_label(path)} has no text in it.", path=str(path), content="")
+        shown = text[:READ_CHARS]
+        if len(shown) < len(text) or not complete:
+            message = (f"Read {_label(path)}, showing the first {len(shown)} characters. For more, use the "
+                       f"document tool's read with start={len(shown)}.")
+            return self._untrusted(ToolResult.success(message, path=str(path), content=shown, truncated=True,
+                                                      next_start=len(shown)))
+        return self._untrusted(ToolResult.success(f"Read {_label(path)} ({len(text)} characters).",
+                                                  path=str(path), content=shown, truncated=False))
 
     @staticmethod
     def _untrusted(result: ToolResult) -> ToolResult:
