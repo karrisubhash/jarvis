@@ -210,6 +210,10 @@ tools:
       outlook:
         aliases: [microsoft outlook, ms outlook]
         processes: [OUTLOOK.EXE, olk.exe]
+      sound recorder:
+        # Windows 11 renamed Voice Recorder; people still say the old name (seen in use, 2026-11).
+        aliases: [voice recorder, audio recorder, recorder, voice recording app, sound recording app]
+        processes: [VoiceRecorder.exe]
       registry editor:
         aliases: [regedit, registry]
         launch: [regedit.exe]
