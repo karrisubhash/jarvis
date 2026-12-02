@@ -193,6 +193,14 @@ cases:
     reply_has: ["1,156"]
     max_rounds: 3
 
+  - id: calendar-tomorrow
+    say: "What's on my calendar tomorrow?"
+    first: [calendar, more_tools]
+    must_call: [calendar]
+    args: {calendar: [agenda, tomorrow]}
+    reply_has: [dentist]
+    max_rounds: 3
+
   - id: memory-search
     say: "When is my sister's birthday?"
     first: [memory]

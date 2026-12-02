@@ -126,11 +126,24 @@ class BriefingTool(Tool):
                  now: Callable[[], datetime] = datetime.now):
         self.store = store
         self.weather = weather
+        self.calendar: Any = None  # the calendar tool, attached by the registry when it loads
         self._open = opener or urllib.request.build_opener().open
         self._now = now
 
     def describe(self, args: BriefingArgs) -> str:
         return "give you your briefing"
+
+    def _calendar_today(self, ctx: ToolContext) -> list[str]:
+        """The rest of today's calendar events, or [] when Calendar isn't connected or Google fails."""
+        calendar = self.calendar
+        if calendar is None or not calendar.available():
+            return []
+        ctx.cancel.raise_if_cancelled()
+        try:
+            return list(calendar.today_lines())
+        except Exception:
+            log.warning("Calendar unavailable for the briefing", exc_info=True)
+            return []
 
     def execute(self, args: BriefingArgs, ctx: ToolContext) -> ToolResult:
         now = self._now()
@@ -146,14 +159,18 @@ class BriefingTool(Tool):
             except Exception:
                 log.exception("Weather failed inside the briefing")
         if "schedule" in args.include:
+            events = self._calendar_today(ctx)
+            if events:
+                parts.append("On your calendar: " + "; ".join(events[:5]) + ".")
+                untrusted = True  # event titles can come from other people's invitations
             end = datetime.combine(now.date(), dtime.max).timestamp()
             today = [r for r in self.store.upcoming() if r.due <= end]
             if today:
                 said = [("a timer" if r.kind == "timer" else f"an alarm at {describe_moment(datetime.fromtimestamp(r.due), now)}"
                          if r.kind == "alarm" else f"{r.text} at {describe_moment(datetime.fromtimestamp(r.due), now)}")
                         for r in today[:4]]
-                parts.append("Today you have " + ", ".join(said) + ".")
-            else:
+                parts.append(("Reminders: " if events else "Today you have ") + ", ".join(said) + ".")
+            elif not events:
                 parts.append("Nothing scheduled for the rest of today.")
         if "todo" in args.include:
             count = self.store.open_count("todo")

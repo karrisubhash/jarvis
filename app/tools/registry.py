@@ -188,7 +188,9 @@ def build_default_registry(settings) -> ToolRegistry:
             ui = UiaWhatsAppUi(screen, typer, keys, launch=lambda: os.startfile("whatsapp:"),
                                wait_s=max(8.0, integrations.whatsapp.open_wait_s))
 
-        return [EmailTool(google, book), YouTubeTool(google),
+        from app.tools.calendar import CalendarTool
+
+        return [EmailTool(google, book), YouTubeTool(google), CalendarTool(google),
                 ContactsTool(book, integrations.whatsapp.default_country_code),
                 WhatsAppTool(integrations.whatsapp, ui=ui, press_enter=press_enter if keys else None,
                              names=NameBook(settings.data_dir / "whatsapp_names.json")),
@@ -202,4 +204,8 @@ def build_default_registry(settings) -> ToolRegistry:
                 registry.register(tool)
         except Exception as exc:
             log.warning("Tool group '%s' is unavailable: %s", group, exc)
+    # The briefing reads today's calendar when Google Calendar is connected.
+    briefing, calendar = registry.get("briefing"), registry.get("calendar")
+    if briefing is not None and calendar is not None:
+        briefing.calendar = calendar
     return registry

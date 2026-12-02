@@ -22,7 +22,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
     "files": ("files",),
     "terminal": ("run_command", "claude_code"),
     "ui": ("screen", "window", "clipboard"),
-    "accounts": ("email", "youtube", "whatsapp", "social", "contacts"),
+    "accounts": ("email", "youtube", "whatsapp", "social", "contacts", "calendar"),
     "organizer": ("reminder", "lists", "calculate", "chance", "news", "briefing", "voice"),
     "browser": ("browser",),
     "pc": ("pc",),
@@ -81,7 +81,9 @@ _TRIGGERS: dict[str, re.Pattern[str]] = {
 _TRIGGERS["accounts"] = re.compile(
     r"\b(e-?mail(s|ed|ing)?|gmail|inbox|unread|mail|whats ?app|wh?att?s ?app|linkedin|instagram|insta|dms?|"
     r"(my|the) (youtube )?channel|subscribers?|subscriptions?|liked videos?|contacts?|phone numbers?|numbers?|"
-    r"drafts?|repl(y|ies)|post|profile|text (?!file|files|box|editor|document|message)[a-z]+|message|messages)\b",
+    r"drafts?|repl(y|ies)|post|profile|text (?!file|files|box|editor|document|message)[a-z]+|message|messages|"
+    r"calendar|meetings?|appointments?|agenda|schedule|events?|(?:am i|i'?m) (?:free|busy)|"
+    r"(?:next|first) (?:meeting|call|event))\b",
     re.I)
 
 _TRIGGERS["organizer"] = re.compile(

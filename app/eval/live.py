@@ -72,6 +72,8 @@ def _stub_result(name: str, args: dict[str, Any]) -> ToolResult:
                                      untrusted=True),
         "memory": lambda: (ToolResult.success("I remember: sister's birthday is on 4 March.")
                            if a.get("action") == "search" else ToolResult.success("Saved.")),
+        "calendar": lambda: ToolResult(True, "Tomorrow you have 2 events: 10 AM Standup; 4 PM Dentist.",
+                                       untrusted=True),
         "lookup": lambda: ToolResult(True, "Infosys Limited (INFY.NS, NSE): 1,156.00 rupees, down 1.76 percent "
                                            "today.", untrusted=True),
         "calculate": lambda: ToolResult.success("5000 INR is about 56.40 USD."),

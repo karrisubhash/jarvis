@@ -25,11 +25,14 @@ GMAIL_SEND = "https://www.googleapis.com/auth/gmail.send"
 GMAIL_COMPOSE = "https://www.googleapis.com/auth/gmail.compose"
 YOUTUBE_READONLY = "https://www.googleapis.com/auth/youtube.readonly"
 CONTACTS_READONLY = "https://www.googleapis.com/auth/contacts.readonly"
+CALENDAR_EVENTS = "https://www.googleapis.com/auth/calendar.events"      # read and add events
+CALENDAR_READONLY = "https://www.googleapis.com/auth/calendar.readonly"
 
 # What `--connect google` asks for. Nothing here can delete mail or change anything but sending
-# and drafting: there is no gmail.modify, no YouTube write scope.
-SCOPES_FULL = [GMAIL_READONLY, GMAIL_SEND, GMAIL_COMPOSE, YOUTUBE_READONLY, CONTACTS_READONLY]
-SCOPES_READONLY = [GMAIL_READONLY, YOUTUBE_READONLY, CONTACTS_READONLY]
+# and drafting: there is no gmail.modify, no YouTube write scope. Calendar events can be read and
+# added (Jarvis itself never deletes one and never invites anyone).
+SCOPES_FULL = [GMAIL_READONLY, GMAIL_SEND, GMAIL_COMPOSE, YOUTUBE_READONLY, CONTACTS_READONLY, CALENDAR_EVENTS]
+SCOPES_READONLY = [GMAIL_READONLY, YOUTUBE_READONLY, CONTACTS_READONLY, CALENDAR_READONLY]
 
 _QUOTA_REASONS = {"dailylimitexceeded", "quotaexceeded", "dailylimitexceededunreg"}
 _RATE_REASONS = {"ratelimitexceeded", "userratelimitexceeded", "backenderror", "concurrentlimitexceeded"}

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from app.config.settings import Settings
 from app.integrations.google import (
+    CALENDAR_EVENTS,
+    CALENDAR_READONLY,
     CONTACTS_READONLY,
     GMAIL_COMPOSE,
     GMAIL_READONLY,
@@ -20,7 +22,8 @@ SETUP_STEPS = """\
 Jarvis needs a Google "OAuth client" that only you hold. Creating one takes about five minutes and is free:
 
  1. Open https://console.cloud.google.com/ and create a project (any name, e.g. "Jarvis").
- 2. APIs & Services > Library: enable "Gmail API", "YouTube Data API v3" and "People API".
+ 2. APIs & Services > Library: enable "Gmail API", "YouTube Data API v3", "People API" and
+    "Google Calendar API".
  3. APIs & Services > OAuth consent screen: choose "External", fill in an app name and your email.
     - Under "Audience", add your own Google address as a test user.
     - Then click "Publish app" (status: In production). If you skip this, Google signs you out every
@@ -41,6 +44,8 @@ _FEATURES = [
     (GMAIL_SEND, "send email (always asks you first)"),
     (YOUTUBE_READONLY, "see your YouTube channel, subscriptions and likes"),
     (CONTACTS_READONLY, "look people up in your Google Contacts"),
+    (CALENDAR_EVENTS, "see your calendar and add events (never deletes, never invites anyone)"),
+    (CALENDAR_READONLY, "see your calendar"),
 ]
 
 
@@ -99,5 +104,12 @@ def run_connect(settings: Settings, which: str = "google") -> int:
         except GoogleError as exc:
             problems += 1
             print(f"YouTube check failed: {exc}")
-    print("\nDone. Restart Jarvis, then try: \"Check my email\", \"What's on my YouTube channel?\"")
+    if CALENDAR_EVENTS in granted or CALENDAR_READONLY in granted:
+        try:
+            data = client.request("GET", "https://www.googleapis.com/calendar/v3/calendars/primary")
+            print(f"Calendar: connected ({data.get('timeZone') or 'time zone unknown'}).")
+        except GoogleError as exc:
+            problems += 1
+            print(f"Calendar check failed: {exc}")
+    print("\nDone. Restart Jarvis, then try: \"Check my email\", \"What's on my calendar today?\"")
     return 1 if problems else 0
