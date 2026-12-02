@@ -41,6 +41,7 @@ Also in this folder
   Type instead of talk.bat   type your requests (no microphone needed)
   Change API key.bat         paste a different AI key
   Add another AI key.bat     add a free Cerebras or Gemini key: Jarvis switches to it when the first is busy
+  Connect phone (Telegram).bat  use Jarvis from your phone through your own Telegram bot (see the guide)
   Sign out of this PC.bat    sign this PC out of your account
   Check setup.bat            checks the AI key, the sign-in, the microphone and the voice
 

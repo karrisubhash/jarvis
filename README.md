@@ -20,6 +20,7 @@ Say **"Hey Jarvis"**, ask for something in plain English, and Jarvis does it on 
 | **System** | Volume, brightness, Wi-Fi, Bluetooth, sleep, restart and shutdown |
 | **Messaging and calendar** | WhatsApp through UI automation; Gmail and Google Calendar through OAuth |
 | **Everyday** | Weather, world clock, currency, calculator, news briefing, notes, lists, reminders, routines (your own voice macros), and long-term memory (up to 300 notes, the relevant ones recalled per request) |
+| **From your phone** | Send requests through your own Telegram bot; Yes/No questions and reminders arrive there; "send me my resume" |
 | **Quick facts** | Word definitions, Wikipedia summaries and live share, index, crypto and commodity prices from free, keyless services |
 
 ## Architecture

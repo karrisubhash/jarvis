@@ -17,6 +17,7 @@ The first milestone from the spec (§85) is implemented: **Voice → Brain → T
 | Memory (§27) | Long-term facts about you (name, home city, preferences) via the `memory` tool; short-term conversation context as before. |
 | v0.6 | **Any app** (`screen` type / select / toggle / menu / wait / **look** with free vision), **browser** tabs and pages, **pc** (power, dark mode, screenshots, Wi-Fi, Bluetooth, Recycle Bin, slow PC, force quit), **document** (Word / Excel / PowerPoint files), **routines** (your own multi-step commands, on a schedule too), `chance`, currency, world clock. |
 | v0.6.1 | **Interrupt while it talks**: "Hey Jarvis" (stop and listen) or "stop" / "wait" / "enough" (`voice.barge_in`). |
+| v0.7.1 | **Use Jarvis from your phone** through your own Telegram bot (requests, Yes/No questions, reminders, "send me my resume / a screenshot"); open folders and files **by name** and **in VS Code**; several AI keys in Jarvis.exe. |
 | v0.7 | **Google Calendar** (what's on, next meeting, add an event; in the morning briefing), **lookup** (word meanings, Wikipedia summaries, live share / index / crypto / gold prices), **PDFs** read, long documents and web pages read in pages, **memory** holds 300 notes. |
 | Next | Local OCR, API, UI (see the spec's roadmap) |
 
@@ -252,6 +253,35 @@ Copies you give out can require a sign-in, so you decide who uses them and can c
 - On first start, Jarvis asks for the username and password you created for them on the admin page. It stays signed in on that PC.
 - `--login` signs in again or switches accounts, `--logout` signs this PC out, and `--check` shows the status.
 - If you disable or delete the user, or sign out their device, their Jarvis says so and closes at its next check-in (within 5 minutes). Without internet, it keeps working for 12 hours after its last check-in (`license.offline_grace_hours`).
+
+## Use Jarvis from your phone (Telegram)
+
+While Jarvis runs on the PC, you can send it requests from your phone through your own Telegram bot.
+It's free, and nothing on the PC is opened to the internet: Jarvis fetches the messages itself.
+
+**Set it up once (about two minutes):**
+1. In Telegram, open **@BotFather** (the official one, with the blue tick), send `/newbot`, give it a name and a
+   username ending in `bot`. It replies with a **token** like `123456789:AAH...`.
+2. On the PC run `python -m app.main --connect telegram` (in Jarvis.exe: **Connect phone (Telegram).bat**) and
+   paste the token.
+3. Jarvis shows a 6-digit code. Open your bot on the phone, press **Start** and send the code. Done: restart Jarvis.
+
+**Then, from your phone:** "open my Projects folder", "send me my resume", "send me a screenshot of my screen",
+"is my download finished?", "remind me at 6 pm to call home", "what's on my calendar today?". Replies come back
+in the chat. `/help` lists examples; `/stop` stops everything Jarvis is doing.
+
+**Safety, plainly:**
+- Only the Telegram account that sent the code is listened to. Anyone else who finds your bot is ignored
+  (and logged on the PC). Group chats are ignored.
+- A message that waited more than two minutes (the PC was off or asleep) is not acted on: Jarvis tells you to
+  send it again, so "shut down" sent at noon can't happen at six.
+- Anything Jarvis would ask before doing at the PC, it asks on the phone with **Yes / No** buttons. No answer in
+  two minutes means no.
+- Timers, alarms and reminders are also sent to the phone (`integrations.telegram.notify_reminders`).
+- "Send me ..." uploads that file to Telegram. Files with passwords or keys (`.ssh`, `jarvis_secrets`...) are
+  never sent; Telegram's limit is 50 MB a file.
+- The bot token is stored encrypted for your Windows account (`data/jarvis_secrets/telegram.json`). If you think
+  someone has it, send `/revoke` to @BotFather and pair again. `--connect telegram-disconnect` unpairs this PC.
 
 ## Connecting accounts
 
