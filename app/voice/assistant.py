@@ -392,6 +392,8 @@ class VoiceAssistant:
 
     # -- agent events: without a runner, say "working on it" for slow requests (README §47)
     def on_agent_event(self, event: str, data: dict[str, Any]) -> None:
+        if getattr(data.get("task"), "origin", ""):
+            return  # sent from the phone: nothing to say out loud at the PC
         if self.runner is not None:
             self.runner.on_event(event, data)
             return

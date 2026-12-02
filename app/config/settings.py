@@ -326,8 +326,17 @@ class ProfileSettings(_Section):
     youtube: str = ""      # your channel handle, e.g. @yourname
 
 
+class TelegramSettings(_Section):
+    # Use Jarvis from your phone: `python -m app.main --connect telegram` pairs your own bot (free).
+    enabled: bool = True                 # answer the paired chat while Jarvis runs (when one is paired)
+    notify_reminders: bool = True        # send timers, alarms and reminders to the phone too
+    max_message_age_s: float = Field(120.0, ge=10, le=3600)  # older messages (PC was off) are not acted on
+    confirm_timeout_s: float = Field(120.0, ge=10, le=600)   # an unanswered Yes/No question counts as no
+
+
 class IntegrationSettings(_Section):
     google: GoogleSettings = Field(default_factory=GoogleSettings)
+    telegram: TelegramSettings = Field(default_factory=TelegramSettings)
     whatsapp: WhatsAppSettings = Field(default_factory=WhatsAppSettings)
     profiles: ProfileSettings = Field(default_factory=ProfileSettings)
     # Names -> numbers and addresses you tell Jarvis ("remember that Chandu's number is ...").

@@ -265,7 +265,8 @@ class ToolExecutor:
             except Exception:
                 ask = ""
             request = ConfirmationRequest(tool=tool.name, summary=summary, risk=risk, reason=permission.reason,
-                                          ask=ask if risk < RiskLevel.DESTRUCTIVE else "")
+                                          ask=ask if risk < RiskLevel.DESTRUCTIVE else "",
+                                          origin=getattr(task, "origin", ""))
             # "Go ahead and don't ask me again" is honoured for the rest of the session, but never for
             # sending to other people, destructive actions, or tools whose risk depends on the arguments
             # (run_command, files, typing...): one "yes" must not cover whatever they are asked to do next.

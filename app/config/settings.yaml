@@ -229,6 +229,13 @@ integrations:
   whatsapp:
     default_country_code: "91"   # added to numbers spoken without one; "" = always say the full number
     open_wait_s: 6
+  # Use Jarvis from your phone: `python -m app.main --connect telegram` pairs your own Telegram bot (free).
+  # Only the paired account is answered; messages older than max_message_age_s (PC was off) aren't acted on.
+  telegram:
+    enabled: true
+    notify_reminders: true       # timers, alarms and reminders also go to the phone
+    max_message_age_s: 120
+    confirm_timeout_s: 120       # an unanswered Yes/No question counts as no
   profiles: {}                  # your links, in data/settings.local.yaml; used by "open my LinkedIn / Instagram / YouTube channel"
   contacts_file: data/jarvis_secrets/contacts.yaml
 

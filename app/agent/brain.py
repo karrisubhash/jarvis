@@ -178,7 +178,8 @@ class Agent:
                 return RunReport(total, index, index, replies)
         return RunReport(total, total, None, replies)
 
-    def handle(self, user_text: str, cancel: CancelToken | None = None, ambient: bool = False) -> AgentReply:
+    def handle(self, user_text: str, cancel: CancelToken | None = None, ambient: bool = False,
+               origin: str = "") -> AgentReply:
         """Process one user request to completion. Never raises for expected failures.
 
         Safe to call from several threads at once: each call is its own task with its own
@@ -194,7 +195,7 @@ class Agent:
         owns_main = self._main_busy.acquire(blocking=False)
         conversation = self.conversation if owns_main else self._new_conversation()
         try:
-            return self._handle(user_text, cancel, conversation, shared=owns_main, ambient=ambient)
+            return self._handle(user_text, cancel, conversation, shared=owns_main, ambient=ambient, origin=origin)
         finally:
             if owns_main:
                 self._main_busy.release()
@@ -202,19 +203,23 @@ class Agent:
                 self._active -= 1
 
     def _handle(self, user_text: str, cancel: CancelToken, conversation: Conversation, shared: bool,
-                ambient: bool = False) -> AgentReply:
+                ambient: bool = False, origin: str = "") -> AgentReply:
         if conversation.should_reset():
             log.info("Starting a fresh conversation (history limit or idle timeout)")
             conversation.reset()
 
-        task = Task(goal=user_text)
+        task = Task(goal=user_text, origin=origin)
         task.set_status(TaskStatus.UNDERSTANDING)
         started = time.perf_counter()
-        log.info("User request received (%s%s): %s", task.id, "" if shared else ", own conversation", user_text)
+        log.info("User request received (%s%s%s): %s", task.id, "" if shared else ", own conversation",
+                 ", from Telegram" if origin else "", user_text)
         self.audit.record("request", task_id=task.id, text=user_text)
         self._emit("task_started", task=task, cancel=cancel)
 
         notes = self._take_notes() if shared else []
+        if origin == "telegram":
+            notes = [*notes, "this request was sent from the user's phone (Telegram): they are away from the PC. "
+                             "To show them a file or a screenshot, send it with the phone tool"]
         conversation.append(UserMessage(build_user_turn(user_text, notes=notes, ambient=ambient,
                                                         known=self._known_about_user(user_text))))
         try:
@@ -286,6 +291,8 @@ class Agent:
         specs = self.tool_specs
         if self.router is not None:
             groups = self.router.initial_groups(task.goal, conversation.messages)
+            if task.origin and "phone" in self.router.groups:
+                groups.add("phone")  # asked from the phone: showing them something means sending it there
             specs = self.router.specs(groups)
             log.info("Tools offered: %d (%s; ~%d tokens)", len(specs), ", ".join(sorted(groups)) or "core only",
                      self.router.tokens(groups))

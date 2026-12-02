@@ -28,6 +28,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
     "pc": ("pc",),
     "docs": ("document",),
     "routines": ("routine",),
+    "phone": ("phone",),
 }
 
 # Deliberately broad: loading a group that wasn't needed costs ~200 tokens; missing one costs a round trip.
@@ -76,6 +77,9 @@ _TRIGGERS: dict[str, re.Pattern[str]] = {
         r"every (?:day|morning|evening|night|weekday|weekend|monday|tuesday|wednesday|thursday|friday|saturday|"
         r"sunday)|weekdays)\b", re.I),
 }
+
+_TRIGGERS["phone"] = re.compile(r"\b(phone|mobile|telegram|send (?:it |this |that )?(?:to )?me|send me|"
+                                r"share (?:it |this |that )?with me)\b", re.I)
 
 # "youtube" alone is a request for a video (the web group); only account words load this big group.
 _TRIGGERS["accounts"] = re.compile(

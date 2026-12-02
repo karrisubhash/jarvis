@@ -153,6 +153,13 @@ def build_default_registry(settings) -> ToolRegistry:
 
         return [DocumentTool()]
 
+    def phone():
+        from app.integrations.telegram import store_for
+        from app.tools.phone import PhoneTool
+
+        # Sends files and messages to the user's phone through their paired Telegram bot.
+        return [PhoneTool(lambda: store_for(settings).load(), files=registry.get("files"))]
+
     def routines():
         from app.routines import RoutineStore
         from app.tools.routine import RoutineTool
@@ -198,7 +205,7 @@ def build_default_registry(settings) -> ToolRegistry:
 
     for group, build in (("web", web), ("files", files), ("terminal", terminal), ("desktop", desktop),
                          ("accounts", accounts), ("pc", pc), ("browser", browser), ("documents", documents),
-                         ("routines", routines)):
+                         ("routines", routines), ("phone", phone)):
         try:
             for tool in build():
                 registry.register(tool)

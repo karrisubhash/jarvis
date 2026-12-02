@@ -50,6 +50,14 @@ _FEATURES = [
 
 
 def run_connect(settings: Settings, which: str = "google") -> int:
+    if which == "telegram":
+        from app.integrations.telegram import run_connect_telegram
+
+        return run_connect_telegram(settings)
+    if which == "telegram-disconnect":
+        from app.integrations.telegram import run_disconnect_telegram
+
+        return run_disconnect_telegram(settings)
     google = settings.integrations.google
     client_path = settings.resolve_path(google.client_file)
     token_path = settings.resolve_path(google.token_file)

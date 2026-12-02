@@ -88,6 +88,8 @@ routing:
   - {say: "Read the PDF in my downloads", needs: [files, docs]}
   - {say: "What's on my calendar tomorrow?", needs: [accounts]}
   - {say: "Add a dentist appointment on Friday at 4", needs: [accounts]}
+  - {say: "Send me my resume", needs: [phone]}
+  - {say: "Send the screenshot to my phone", needs: [phone]}
   - {say: "How many subscribers does my channel have?", needs: [accounts]}
   - {say: "What's on my screen?", needs: [ui]}
   - {say: "Click the Send button", needs: [ui]}

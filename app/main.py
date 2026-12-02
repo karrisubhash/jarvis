@@ -198,12 +198,18 @@ def watch_reminders(organizer, name: str, out: Callable[[str], None] = print, ro
 
 
 def run_text(settings: Settings, cancel: CancelToken, once: str | None, stop_hooks: StopHooks | None = None) -> int:
-    agent = build_agent(settings, ConsoleConfirmer(), cancel, ConsoleReporter(), stop_hooks)
+    from app.remote import RoutingConfirmer, start_telegram
+
+    routing = RoutingConfirmer(ConsoleConfirmer())
+    agent = build_agent(settings, routing, cancel, ConsoleReporter(), stop_hooks)
     name = settings.agent.name
     if once:
         reply = agent.handle(once)
         print(f"{name}: {reply.text}")
         return 0 if reply.task.status is TaskStatus.COMPLETED else 1
+    bridge = start_telegram(settings, agent, routing, organizer_of(agent))
+    if bridge is not None and stop_hooks is not None:
+        stop_hooks.hooks.append(bridge.cancel_questions)
 
     from app.voice.assistant import control_command
 
@@ -307,7 +313,13 @@ def run_voice(settings: Settings, cancel: CancelToken, push_to_talk: bool, stop_
     reporter = ConsoleReporter()
     multitask = settings.agent.background_tasks
     broker = ConfirmationBroker() if multitask else None
-    agent = build_agent(settings, broker if multitask else VoiceConfirmer(io), cancel, stop_hooks=stop_hooks)
+    from app.remote import RoutingConfirmer, start_telegram
+
+    routing = RoutingConfirmer(broker if multitask else VoiceConfirmer(io))
+    agent = build_agent(settings, routing, cancel, stop_hooks=stop_hooks)
+    bridge = start_telegram(settings, agent, routing, organizer_of(agent))
+    if bridge is not None and stop_hooks is not None:
+        stop_hooks.hooks.append(bridge.cancel_questions)
     runner = TaskRunner(agent, settings.agent.max_background_tasks) if multitask else None
     assistant = VoiceAssistant(agent, io, wake, settings.agent.name, voice.wake_chime,
                                conversation=voice.conversation_mode, idle_sleep_s=voice.idle_sleep_s,
@@ -351,8 +363,10 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--once", metavar="REQUEST", help="run a single text request and exit")
     mode.add_argument("--push-to-talk", action="store_true", help="voice mode without the wake word")
     mode.add_argument("--check", action="store_true", help="check configuration, credentials and devices")
-    mode.add_argument("--connect", choices=["google", "google-readonly", "google-disconnect"],
-                      help="sign in to Google once for Gmail, YouTube and Contacts (see docs/GETTING_STARTED.md)")
+    mode.add_argument("--connect", choices=["google", "google-readonly", "google-disconnect", "telegram",
+                                            "telegram-disconnect"],
+                      help="sign in to Google once for Gmail, YouTube, Contacts and Calendar; or pair your phone's "
+                           "Telegram (see docs/GETTING_STARTED.md)")
     mode.add_argument("--mic-test", action="store_true",
                       help="speak a few phrases and see exactly what Jarvis hears (levels, speech detection, transcript)")
     mode.add_argument("--setup-voice", action="store_true",

@@ -19,6 +19,7 @@ class ConfirmationRequest:
     risk: RiskLevel
     reason: str
     ask: str = ""         # the exact question to speak, when the tool has a shorter one than the standard
+    origin: str = ""      # "telegram" for a request sent from the phone: the question goes there
 
     @property
     def question(self) -> str:

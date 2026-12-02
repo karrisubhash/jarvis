@@ -22,6 +22,7 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), REDACTED),
     (re.compile(r"\bgsk_[A-Za-z0-9]{20,}"), REDACTED),                 # Groq
     (re.compile(r"\bcsk-[A-Za-z0-9]{20,}"), REDACTED),                 # Cerebras
+    (re.compile(r"(?<![0-9])\d{5,12}:AA[A-Za-z0-9_-]{30,}"), REDACTED),  # Telegram bot token, also inside a URL
     (re.compile(r"\bAIza[0-9A-Za-z_\-]{30,}"), REDACTED),              # Google
     (re.compile(r"\bAQ\.[0-9A-Za-z_\-]{20,}"), REDACTED),              # Google (newer key format)
     (re.compile(r"\bya29\.[0-9A-Za-z_\-]{20,}"), REDACTED),            # Google OAuth access token

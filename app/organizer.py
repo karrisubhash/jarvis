@@ -281,6 +281,8 @@ class Organizer:
         self._next_try = 0.0
         self.reminders: list[Reminder] = []
         self.lists: dict[str, list[dict]] = {}
+        # Called with (item, late) for everything pop_due hands out: the Telegram bridge sends them on.
+        self.listeners: list[Callable[[Reminder, bool], None]] = []
         self._load()
 
     # -- persistence ----------------------------------------------------------------
@@ -385,6 +387,12 @@ class Organizer:
             if out:
                 self.reminders = sorted(keep, key=lambda r: r.due)
                 self._flush()
+        for item, late in out:
+            for listener in list(self.listeners):
+                try:
+                    listener(item, late)
+                except Exception:
+                    log.exception("A reminder listener failed")
         return out
 
     def _flush(self) -> None:

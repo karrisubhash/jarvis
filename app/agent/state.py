@@ -53,6 +53,7 @@ class Task:
     result: str | None = None
     error: str | None = None
     history: list[tuple[datetime, TaskStatus]] = field(default_factory=list)
+    origin: str = ""  # "" = spoken or typed at the PC; "telegram" = sent from the user's phone
     # Tool calls of one task may run in parallel, and a task can be cancelled from another thread.
     _lock: threading.RLock = field(default_factory=threading.RLock, repr=False, compare=False)
 
