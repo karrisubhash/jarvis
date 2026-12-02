@@ -13,14 +13,15 @@ from app.tools.base import Tool, ToolArgs, ToolContext, ToolResult
 
 
 class MemoryArgs(ToolArgs):
-    action: Literal["remember", "forget", "list"]
-    fact: str | None = Field(None, max_length=120, description="The fact, or what to forget.")
+    action: Literal["remember", "forget", "list", "search"]
+    fact: str | None = Field(None, max_length=120, description="The fact, or what to forget or search.")
     topic: Literal["name", "home_city", "note"] = "note"
 
 
 class MemoryTool(Tool):
     name = "memory"
-    description = "Remember or forget facts about the user across sessions (name, home city, preferences)."
+    # Always sent, so kept short. Only related notes reach the prompt; `search` finds the rest.
+    description = "Facts about the user across sessions: remember, forget, list, or search a topic you can't see."
     risk_level = RiskLevel.LOW  # writes one small local file
     Args = MemoryArgs
 
@@ -28,13 +29,21 @@ class MemoryTool(Tool):
         self.store = store
 
     def describe(self, args: MemoryArgs) -> str:
-        return {"remember": "remember a fact about you", "forget": "forget a fact about you"}.get(
+        return {"remember": "remember a fact about you", "forget": "forget a fact about you",
+                "search": "look through what I remember about you"}.get(
             args.action, "list what I remember about you")
 
     def execute(self, args: MemoryArgs, ctx: ToolContext) -> ToolResult:
         fact = (args.fact or "").strip()
         if args.action == "list":
             return ToolResult.success(self.store.listing())
+        if args.action == "search":
+            if not fact:
+                return ToolResult.failure("Tell me what to look for.", ErrorType.INVALID_COMMAND)
+            found = self.store.search(fact)
+            if not found:
+                return ToolResult.success(f"I have nothing saved about {fact}.", notes=[])
+            return ToolResult.success("I remember: " + "; ".join(found) + ".", notes=found)
         if not fact:
             what = "remember" if args.action == "remember" else "forget"
             return ToolResult.failure(f"Tell me what to {what}.", ErrorType.INVALID_COMMAND)

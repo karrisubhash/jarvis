@@ -1,8 +1,12 @@
 """Long-term memory: a few facts about the user that survive across conversations.
 
-Stored in a small JSON file (`data/memory.json`): a profile (`name`, `home_city`) and up to 20 short
+Stored in a small JSON file (`data/memory.json`): a profile (`name`, `home_city`) and up to 300 short
 free-text notes. Secrets and credentials are refused. Everything stored comes from the user's speech,
 so it is sanitised before it is saved and again when it is rendered into the system prompt.
+
+Only a few hundred characters of it reach the model with each request, so the notes shown are the ones
+that relate to what the user just asked (shared words), topped up with the newest. `search` finds notes
+on a topic when the model needs to look further than that.
 """
 
 from __future__ import annotations
@@ -75,10 +79,11 @@ def read_json(path: Path) -> Any:
             log.warning("Could not read %s (%s)%s", candidate, exc, "; trying the backup" if candidate == path else "")
     return None
 
-MAX_NOTES = 20
+MAX_NOTES = 300
 MAX_NOTE_CHARS = 120
 MAX_PROFILE_CHARS = 60
-MAX_RENDER_CHARS = 600
+MAX_RENDER_CHARS = 800
+LISTED_NOTES = 10        # `listing()` reads out this many (the newest) and counts the rest
 PROFILE_KEYS = ("name", "home_city")
 
 _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f​-‏ -‮⁦-⁩﻿]")
@@ -105,6 +110,28 @@ _PROFILE_ALIASES = {"name": "name", "my name": "name", "home city": "home_city",
                     "city": "home_city", "my city": "home_city", "my home city": "home_city",
                     "home": "home_city", "hometown": "home_city"}
 _LABELS = {"name": "name", "home_city": "home city"}
+
+_WORD = re.compile(r"[^\W_]{3,}")
+_STOP = frozenset((
+    "the and for are was were you your yours not but can has have had his her its our out all any "
+    "how what when where who why which that this these those with from into about they them then "
+    "than there here would could should will just like more some also does did doing get got "
+    "tell please jarvis").split())
+
+
+def _stems(text: str) -> set[str]:
+    """Lower-cased content words of `text`, with a plural 's' and common endings trimmed, so
+    "cats" matches "cat" and "playing" matches "play"."""
+    out: set[str] = set()
+    for word in _WORD.findall(text.casefold()):
+        if word in _STOP:
+            continue
+        for suffix in ("ing", "ed", "es", "s"):
+            if len(word) > len(suffix) + 2 and word.endswith(suffix):
+                word = word[: -len(suffix)]
+                break
+        out.add(word)
+    return out
 
 
 def sanitize(text: str, limit: int | None = None) -> str:
@@ -287,11 +314,14 @@ class MemoryStore:
         if not profile and not notes:
             return "I don't have anything saved about you yet."
         parts = [f"your {_LABELS[k]} is {profile[k]}" for k in PROFILE_KEYS if k in profile]
-        parts += notes
-        return "I remember: " + "; ".join(parts) + "."
+        parts += notes[-LISTED_NOTES:]
+        more = len(notes) - LISTED_NOTES
+        tail = f"; and {more} older note{'s' if more != 1 else ''} (ask me about a topic to hear them)" if more > 0 else ""
+        return "I remember: " + "; ".join(parts) + tail + "."
 
-    def render(self) -> str:
-        """The block for the system prompt (at most ~600 characters), or "" when empty."""
+    def render(self, query: str = "") -> str:
+        """The block for the system prompt (at most MAX_RENDER_CHARS characters), or "" when empty.
+        With the user's request as `query`, notes that share words with it come first, then the newest."""
         with self._lock:
             profile, notes = dict(self._profile), list(self._notes)
         facts = [f"{_LABELS[k]} {v}" for k in PROFILE_KEYS if (v := sanitize(profile.get(k, ""), MAX_PROFILE_CHARS))]
@@ -304,17 +334,47 @@ class MemoryStore:
             suffix = " Notes:"
             if len(out) + len(suffix) < MAX_RENDER_CHARS:
                 out += suffix
-                # newest notes matter most: add from the newest backwards, then show in saved order
-                chosen: list[str] = []
+                # the notes about this request first, then the newest; shown in the order they were saved
+                chosen: list[tuple[int, str]] = []
                 used = len(out)
-                for note in reversed(clean_notes):
+                for index in self._priority(clean_notes, query):
+                    note = clean_notes[index]
                     line = f" - {note}" + ("" if note.endswith((".", "!", "?")) else ".")
                     if used + len(line) > MAX_RENDER_CHARS:
-                        break
-                    chosen.append(line)
+                        continue  # a shorter note further down may still fit
+                    chosen.append((index, line))
                     used += len(line)
                 if chosen:
-                    out += "".join(reversed(chosen))
+                    out += "".join(line for _, line in sorted(chosen))
                 else:
                     out = out[: -len(suffix)]
         return out[:MAX_RENDER_CHARS]
+
+    @staticmethod
+    def _priority(notes: list[str], query: str) -> list[int]:
+        """Indexes into `notes`, best first: those sharing words with `query` (most shared first, newer
+        on a tie), then every other note, newest first."""
+        newest_first = list(range(len(notes) - 1, -1, -1))
+        wanted = _stems(query or "")
+        if not wanted:
+            return newest_first
+        scored = [(len(wanted & _stems(notes[i])), i) for i in newest_first]
+        related = sorted((item for item in scored if item[0] > 0), key=lambda item: (-item[0], -item[1]))
+        seen = {i for _, i in related}
+        return [i for _, i in related] + [i for i in newest_first if i not in seen]
+
+    def search(self, query: str, limit: int = 8) -> list[str]:
+        """Notes that share words with `query` (or contain it), best match first. Empty when none do."""
+        text = sanitize(str(query or "")).casefold()
+        if not text:
+            return []
+        with self._lock:
+            notes = list(self._notes)
+        wanted = _stems(text)
+        scored = []
+        for index, note in enumerate(notes):
+            score = len(wanted & _stems(note)) + (2 if text in note.casefold() else 0)
+            if score:
+                scored.append((score, index, note))
+        scored.sort(key=lambda item: (-item[0], -item[1]))
+        return [note for _, _, note in scored[:limit]]

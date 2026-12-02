@@ -133,12 +133,12 @@ class Agent:
             return False
         return None
 
-    def _known_about_user(self) -> str:
+    def _known_about_user(self, request: str = "") -> str:
         """What the memory tool saved (name, home city, preferences), read fresh for every request
-        so something saved a moment ago is already known."""
+        so something saved a moment ago is already known. Notes related to `request` come first."""
         store = getattr(self.registry.get("memory"), "store", None)
         try:
-            return store.render() if store is not None else ""
+            return store.render(request) if store is not None else ""
         except Exception:
             log.exception("Could not read the saved memory")
             return ""
@@ -216,7 +216,7 @@ class Agent:
 
         notes = self._take_notes() if shared else []
         conversation.append(UserMessage(build_user_turn(user_text, notes=notes, ambient=ambient,
-                                                        known=self._known_about_user())))
+                                                        known=self._known_about_user(user_text))))
         try:
             quick_call = self.quick.match(user_text, ambient=ambient) if self.quick is not None else None
             reply = (self._run_quick(task, quick_call, cancel, conversation) if quick_call
