@@ -1,0 +1,244 @@
+{
+ "dictionary_serendipity": [
+  {
+   "word": "serendipity",
+   "phonetic": "/ˌsɛ.ɹən.ˈdɪ.pɪ.ti/",
+   "meanings": [
+    {
+     "partOfSpeech": "noun",
+     "definitions": [
+      {
+       "definition": "A combination of events which have come together by chance to make a surprisingly good or wonderful outcome."
+      },
+      {
+       "definition": "An unsought, unintended, and/or unexpected, but fortunate, discovery and/or learning experience that happens by accident."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "dictionary_missing": {
+  "title": "No Definitions Found",
+  "message": "Sorry pal, we couldn't find definitions for the word you were looking for.",
+  "resolution": "You can try the search again at later time or head to the web instead."
+ },
+ "wiki_photosynthesis": {
+  "type": "standard",
+  "title": "Photosynthesis",
+  "description": "Biological process to convert light into chemical energy",
+  "extract": "Photosynthesis is a system of biological processes by which photopigment-bearing autotrophic organisms, such as most plants, algae and cyanobacteria, convert light energy—typically from sunlight—into the chemical energy necessary to fuel their metabolism. The term photosynthesis usually refers to oxygenic photosynthesis, a process that releases oxygen as a byproduct of water splitting. Photosynthetic organisms store the converted chemical energy within the bonds of intracellular organic compounds, typically carbohydrates like sugars, starches, phytoglycogen and cellulose. When needing to use this stored energy, an organism's cells then metabolize the organic compounds through cellular respiration. Photosynthesis plays a critical role in producing and maintaining the oxygen content of the Earth's atmosphere, and it supplies most of the biological energy necessary for complex life on Earth.",
+  "content_urls": {
+   "desktop": {
+    "page": "https://en.wikipedia.org/wiki/Photosynthesis",
+    "revisions": "https://en.wikipedia.org/wiki/Photosynthesis?action=history",
+    "edit": "https://en.wikipedia.org/wiki/Photosynthesis?action=edit",
+    "talk": "https://en.wikipedia.org/wiki/Talk:Photosynthesis"
+   },
+   "mobile": {
+    "page": "https://en.wikipedia.org/wiki/Photosynthesis",
+    "revisions": "https://en.wikipedia.org/wiki/Special:History/Photosynthesis",
+    "edit": "https://en.wikipedia.org/wiki/Photosynthesis?action=edit",
+    "talk": "https://en.wikipedia.org/wiki/Talk:Photosynthesis"
+   }
+  }
+ },
+ "wiki_mercury": {
+  "type": "disambiguation",
+  "title": "Mercury",
+  "description": "Topics referred to by the same term",
+  "extract": "Mercury most commonly refers to:Mercury (planet), the closest planet to the Sun\nMercury (element), a chemical element\nMercury (mythology), a Roman deity",
+  "content_urls": {
+   "desktop": {
+    "page": "https://en.wikipedia.org/wiki/Mercury",
+    "revisions": "https://en.wikipedia.org/wiki/Mercury?action=history",
+    "edit": "https://en.wikipedia.org/wiki/Mercury?action=edit",
+    "talk": "https://en.wikipedia.org/wiki/Talk:Mercury"
+   },
+   "mobile": {
+    "page": "https://en.wikipedia.org/wiki/Mercury",
+    "revisions": "https://en.wikipedia.org/wiki/Special:History/Mercury",
+    "edit": "https://en.wikipedia.org/wiki/Mercury?action=edit",
+    "talk": "https://en.wikipedia.org/wiki/Talk:Mercury"
+   }
+  }
+ },
+ "wiki_mercury_planet": {
+  "type": "standard",
+  "title": "Mercury (planet)",
+  "description": "First planet from the Sun",
+  "extract": "Mercury is the first planet from the Sun and the smallest in the Solar System. It is a rocky planet with a trace atmosphere and a surface gravity slightly lower than that of Mars. The surface of Mercury is similar to Earth's Moon, being cratered, with an expansive rupes system generated from thrust faults, and bright ray systems, formed by ejecta. Its largest crater, Caloris Planitia, has a diameter of 1,550 km (960 mi), which is about one-third the diameter of the planet. Being the most interior orbiting planet, it always appears close to the Sun in Earth's sky, as either a \"morning star\" or an \"evening star\". It is the planet with the highest delta-v required for travel from Earth, as well as to and from the other planets in the Solar System.",
+  "content_urls": {
+   "desktop": {
+    "page": "https://en.wikipedia.org/wiki/Mercury_(planet)",
+    "revisions": "https://en.wikipedia.org/wiki/Mercury_(planet)?action=history",
+    "edit": "https://en.wikipedia.org/wiki/Mercury_(planet)?action=edit",
+    "talk": "https://en.wikipedia.org/wiki/Talk:Mercury_(planet)"
+   },
+   "mobile": {
+    "page": "https://en.wikipedia.org/wiki/Mercury_(planet)",
+    "revisions": "https://en.wikipedia.org/wiki/Special:History/Mercury_(planet)",
+    "edit": "https://en.wikipedia.org/wiki/Mercury_(planet)?action=edit",
+    "talk": "https://en.wikipedia.org/wiki/Talk:Mercury_(planet)"
+   }
+  }
+ },
+ "wiki_search_mercury": {
+  "batchcomplete": "",
+  "continue": {
+   "sroffset": 5,
+   "continue": "-||"
+  },
+  "query": {
+   "searchinfo": {
+    "totalhits": 71956
+   },
+   "search": [
+    {
+     "ns": 0,
+     "title": "Mercury",
+     "pageid": 19007
+    },
+    {
+     "ns": 0,
+     "title": "Mercury (planet)",
+     "pageid": 19694
+    },
+    {
+     "ns": 0,
+     "title": "Mercury (programming language)",
+     "pageid": 42068
+    },
+    {
+     "ns": 0,
+     "title": "Mercury (element)",
+     "pageid": 18617142
+    },
+    {
+     "ns": 0,
+     "title": "Mercury Records",
+     "pageid": 325909
+    }
+   ]
+  }
+ },
+ "wiki_missing": {
+  "status": 404,
+  "type": "Internal error"
+ },
+ "quote_search_tcs": {
+  "quotes": [
+   {
+    "symbol": "TCS.NS",
+    "shortname": "TATA CONSULTANCY SERV LT",
+    "quoteType": "EQUITY",
+    "exchDisp": "NSE"
+   },
+   {
+    "symbol": "TCS.TO",
+    "shortname": "TECSYS INC J",
+    "quoteType": "EQUITY",
+    "exchDisp": "Toronto"
+   },
+   {
+    "symbol": "TCSH.TO",
+    "shortname": "TD CASH MANAGEMENT ETF",
+    "quoteType": "ETF",
+    "exchDisp": "Toronto"
+   },
+   {
+    "symbol": "TCS.BO",
+    "shortname": "TATA CONSULTANCY SERVICES LTD.",
+    "quoteType": "EQUITY",
+    "exchDisp": "Bombay"
+   },
+   {
+    "symbol": "TCSEX",
+    "shortname": "TIAA-CREF Quant Small-Cap Equit",
+    "quoteType": "MUTUALFUND",
+    "exchDisp": "NASDAQ"
+   },
+   {
+    "symbol": "TCSB.TO",
+    "shortname": "TD SELECT SHORT TERM CORP BND L",
+    "quoteType": "ETF",
+    "exchDisp": "Toronto"
+   }
+  ]
+ },
+ "chart_tcs": {
+  "chart": {
+   "result": [
+    {
+     "meta": {
+      "currency": "INR",
+      "symbol": "TCS.NS",
+      "exchangeName": "NSI",
+      "fullExchangeName": "NSE",
+      "instrumentType": "EQUITY",
+      "regularMarketTime": 1796205488,
+      "regularMarketPrice": 2522.3,
+      "regularMarketChangePercent": -3.916,
+      "chartPreviousClose": 2625.1,
+      "longName": "Tata Consultancy Services Limited",
+      "shortName": "TATA CONSULTANCY SERV LT"
+     }
+    }
+   ],
+   "error": null
+  }
+ },
+ "chart_nifty": {
+  "chart": {
+   "result": [
+    {
+     "meta": {
+      "currency": "INR",
+      "symbol": "^NSEI",
+      "exchangeName": "NSI",
+      "fullExchangeName": "NSE",
+      "instrumentType": "INDEX",
+      "regularMarketTime": 1796205672,
+      "regularMarketPrice": 25670.0,
+      "regularMarketChangePercent": -0.862,
+      "chartPreviousClose": 26150.6,
+      "longName": "NIFTY 50",
+      "shortName": "NIFTY 50"
+     }
+    }
+   ],
+   "error": null
+  }
+ },
+ "chart_btc": {
+  "chart": {
+   "result": [
+    {
+     "meta": {
+      "currency": "USD",
+      "symbol": "BTC-USD",
+      "exchangeName": "CCC",
+      "fullExchangeName": "CCC",
+      "instrumentType": "CRYPTOCURRENCY",
+      "regularMarketTime": 1796221138,
+      "regularMarketPrice": 59375.85,
+      "regularMarketChangePercent": -2.703,
+      "chartPreviousClose": 59632.45,
+      "longName": "Bitcoin USD",
+      "shortName": "Bitcoin USD"
+     }
+    }
+   ],
+   "error": null
+  }
+ },
+ "chart_missing": {
+  "chart": {
+   "result": null,
+   "error": {
+    "code": "Not Found",
+    "description": "No data found, symbol may be delisted"
+   }
+  }
+ }
+}

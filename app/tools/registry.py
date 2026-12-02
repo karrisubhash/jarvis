@@ -110,10 +110,11 @@ def build_default_registry(settings) -> ToolRegistry:
     # Larger capability groups. Each is optional: if one can't load (a missing package, a broken
     # install), Jarvis starts without it and says why in the log instead of failing to start.
     def web():
+        from app.tools.lookup import LookupTool
         from app.tools.weather import WeatherTool
         from app.tools.web import PlayMediaTool, WebTool
 
-        return [WebTool(), PlayMediaTool(),
+        return [WebTool(), PlayMediaTool(), LookupTool(),
                 WeatherTool(default_city=memory_store.home_city if memory_store else None)]
 
     def files():

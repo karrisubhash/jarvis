@@ -18,7 +18,7 @@ class MoreToolsArgs(ToolArgs):
 
 class MoreToolsTool(Tool):
     name = "more_tools"
-    description = ("Load tools you lack: web (search, media), files, terminal (commands, Claude Code), ui (any "
+    description = ("Load tools you lack: web (search, lookup, media), files, terminal (commands, Claude Code), ui (any "
                    "app's screen, windows, clipboard), accounts (email, WhatsApp, YouTube, social, contacts), "
                    "organizer (timers, lists, maths, chance, news, voice), browser (tabs), pc (power, dark mode, "
                    "screenshot, Wi-Fi), docs (Word/Excel/PowerPoint), routines.")

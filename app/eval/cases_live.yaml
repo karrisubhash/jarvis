@@ -184,3 +184,18 @@ cases:
     first: [system_info]
     args: {system_info: [london]}
     max_rounds: 2
+
+  - id: share-price
+    say: "What's the share price of Infosys?"
+    first: [lookup, more_tools]
+    must_call: [lookup]
+    args: {lookup: [price, infosys]}
+    reply_has: ["1,156"]
+    max_rounds: 3
+
+  - id: memory-search
+    say: "When is my sister's birthday?"
+    first: [memory]
+    args: {memory: [search]}
+    reply_has: [march]
+    max_rounds: 3

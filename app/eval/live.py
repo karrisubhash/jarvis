@@ -70,7 +70,10 @@ def _stub_result(name: str, args: dict[str, Any]) -> ToolResult:
         "whatsapp": lambda: ToolResult.success("Message sent."),
         "screen": lambda: ToolResult(True, "Window 'Chrome': address bar, tabs, a page titled GeeksforGeeks.",
                                      untrusted=True),
-        "memory": lambda: ToolResult.success("Saved."),
+        "memory": lambda: (ToolResult.success("I remember: sister's birthday is on 4 March.")
+                           if a.get("action") == "search" else ToolResult.success("Saved.")),
+        "lookup": lambda: ToolResult(True, "Infosys Limited (INFY.NS, NSE): 1,156.00 rupees, down 1.76 percent "
+                                           "today.", untrusted=True),
         "calculate": lambda: ToolResult.success("5000 INR is about 56.40 USD."),
         "chance": lambda: ToolResult.success("Heads."),
         "contacts": lambda: ToolResult.success("Chandu: +91 98765 43210."),

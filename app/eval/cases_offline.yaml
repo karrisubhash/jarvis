@@ -78,6 +78,10 @@ routing:
   - {say: "What's the temperature outside?", needs: [web]}
   - {say: "Which is taller, K2 or Everest?", needs: [web]}
   - {say: "Play Believer on YouTube", needs: [web], forbids: [accounts]}
+  - {say: "What's the Infosys share price?", needs: [web]}
+  - {say: "How is the Nifty doing today", needs: [web]}
+  - {say: "What does ubiquitous mean?", needs: [web]}
+  - {say: "Read the PDF in my downloads", needs: [files, docs]}
   - {say: "How many subscribers does my channel have?", needs: [accounts]}
   - {say: "What's on my screen?", needs: [ui]}
   - {say: "Click the Send button", needs: [ui]}

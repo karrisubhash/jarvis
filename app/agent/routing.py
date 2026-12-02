@@ -18,7 +18,7 @@ from app.llm.base import AssistantMessage, Message, ToolSpec, UserMessage
 from app.tools.registry import ToolRegistry
 
 GROUPS: dict[str, tuple[str, ...]] = {
-    "web": ("web", "play_media", "weather"),
+    "web": ("web", "play_media", "weather", "lookup"),
     "files": ("files",),
     "terminal": ("run_command", "claude_code"),
     "ui": ("screen", "window", "clipboard"),
@@ -34,9 +34,12 @@ GROUPS: dict[str, tuple[str, ...]] = {
 _TRIGGERS: dict[str, re.Pattern[str]] = {
     "web": re.compile(
         r"\b(search|look ?up|google|bing|news|weather|forecast|rain(ing|y)?|snow(ing)?|temperature|humidity|latest|"
-        r"price|stocks?|score|exchange rate|who('s| is| was| are)|what('s| is| are| was)|which|"
+        r"price|stocks?|shares?|crypto|bitcoin|ethereum|nifty|sensex|nasdaq|dow jones|market|gold rate|"
+        r"score|exchange rate|who('s| is| was| are)|what('s| is| are| was)|which|"
         r"how('s| to| do| does| did| many| much| old| tall| far| long)|why|when('s| is| was| did)|where('s| is| was)|"
-        r"is it going to|explain|tell me about|define|meaning|wikipedia|article|website|web ?page|"
+        r"is it going to|explain|tell me about|define|definition|meaning|means|what does [\w' -]{1,40} mean|"
+        r"synonyms?|wikipedia|wiki|"
+        r"article|website|web ?page|"
         r"read (the |this |that )?(page|article|site)|research|"
         r"play|songs?|music|videos?|youtube|spotify|listen|watch|lyrics|podcast)\b", re.I),
     "files": re.compile(
