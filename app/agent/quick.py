@@ -105,6 +105,8 @@ class QuickCommands:
             *self._chance_rules(r),
             # folders by name ("open the Projects folder (in VS Code)"), before "go to <app>"
             *self._folder_rules(r),
+            # VS Code's own commands ("save all in VS Code", "zen mode"), before "open <app>" and "go to <app>"
+            *self._vscode_rules(r),
             # browser tabs and pages, before "go back a song" and "switch to <app>"
             *self._browser_rules(r),
             # volume
@@ -223,6 +225,20 @@ class QuickCommands:
              lambda m: self._folder(m, kind_word=True)),
             (r(rf"open {name} (?:folder |project )?in {editor}"), lambda m: self._folder(m, kind_word=False)),
         ]
+
+    def _vscode_rules(self, r):
+        editor = r"(?:vs ?code|v s code|visual studio code)"
+        return [
+            (r(rf"(?P<cmd>.+?) (?:in|on|for|of) (?:the )?{editor}"), self._vscode_command),
+            (r(rf"{editor},? (?P<cmd>.+)"), self._vscode_command),
+        ]
+
+    def _vscode_command(self, m: re.Match[str]) -> ToolCall | None:
+        """"save all in VS Code": only phrases the vscode tool knows; anything else goes on to the model."""
+        from app.tools.vscode import known_command
+
+        text = m["cmd"].strip()
+        return self._call("vscode", action="command", text=text) if known_command(text) else None
 
     def _folder(self, m: re.Match[str], kind_word: bool) -> ToolCall | None:
         """"open the Projects folder" -> files open "Projects folder": the files tool finds it by name."""

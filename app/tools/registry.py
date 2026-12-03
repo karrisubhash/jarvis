@@ -122,6 +122,13 @@ def build_default_registry(settings) -> ToolRegistry:
 
         return [FilesTool(resolver=resolver)]  # the resolver finds the app for "open X in VS Code"
 
+    def vscode():
+        from app.tools.vscode import VsCodeTool
+
+        # Drives VS Code's own window (Claude Code panel, command palette, terminal); finds folders by name
+        # through the files tool.
+        return [VsCodeTool(resolver=resolver, files=registry.get("files"))]
+
     def terminal():
         from app.tools.terminal import ClaudeCodeTool, RunCommandTool
 
@@ -203,7 +210,7 @@ def build_default_registry(settings) -> ToolRegistry:
                              names=NameBook(settings.data_dir / "whatsapp_names.json")),
                 SocialTool(integrations.profiles)]
 
-    for group, build in (("web", web), ("files", files), ("terminal", terminal), ("desktop", desktop),
+    for group, build in (("web", web), ("files", files), ("vscode", vscode), ("terminal", terminal), ("desktop", desktop),
                          ("accounts", accounts), ("pc", pc), ("browser", browser), ("documents", documents),
                          ("routines", routines), ("phone", phone)):
         try:

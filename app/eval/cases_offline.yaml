@@ -32,6 +32,11 @@ quick:
   - {say: "Open the Projects folder.", tool: files, args: {action: open, path: projects folder}}
   - {say: "Open my Projects folder in VS Code", tool: files, args: {action: open, path: projects folder, app: VS Code}}
   - {say: "Close the YouTube.", tool: browser, args: {action: close_tab, target: youtube}}
+  # VS Code's own commands (no model call); prompts for Claude Code go to the model
+  - {say: "Save all in VS Code", tool: vscode, args: {action: command, text: save all}}
+  - {say: "Toggle the terminal in VS Code.", tool: vscode, args: {action: command, text: toggle the terminal}}
+  - {say: "Zen mode in VS Code", tool: vscode, args: {action: command, text: zen mode}}
+  - {say: "Ask Claude to fix the login bug in VS Code", tool: null}
   # messages and calls: understood without the model, with the message kept as spoken
   - {say: "Send hi to Chandu.", tool: whatsapp, args: {action: send, to: Chandu, text: Hi}}
   - {say: "Send high to Chandu Clg", tool: whatsapp, args: {action: send, to: Chandu Clg, text: Hi}}
@@ -94,6 +99,10 @@ routing:
   - {say: "What's on my screen?", needs: [ui]}
   - {say: "Click the Send button", needs: [ui]}
   - {say: "Run the tests in my project", needs: [terminal]}
+  - {say: "Ask Claude Code in VS Code to add a settings page", needs: [vscode]}
+  - {say: "Tell Claude to write tests for the parser", needs: [vscode]}
+  - {say: "Open the command palette in VS Code", needs: [vscode]}
+  - {say: "Git pull in VS Code", needs: [vscode]}
   - {say: "Set the volume to 40", forbids: [web, files, terminal, ui, accounts]}
   - {say: "Open Chrome", forbids: [web, files, terminal, ui, accounts]}
   - {say: "Mute the sound", forbids: [web, files, terminal, ui, accounts]}

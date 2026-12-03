@@ -21,6 +21,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
     "web": ("web", "play_media", "weather", "lookup"),
     "files": ("files",),
     "terminal": ("run_command", "claude_code"),
+    "vscode": ("vscode",),
     "ui": ("screen", "window", "clipboard"),
     "accounts": ("email", "youtube", "whatsapp", "social", "contacts", "calendar"),
     "organizer": ("reminder", "lists", "calculate", "chance", "news", "briefing", "voice"),
@@ -77,6 +78,11 @@ _TRIGGERS: dict[str, re.Pattern[str]] = {
         r"every (?:day|morning|evening|night|weekday|weekend|monday|tuesday|wednesday|thursday|friday|saturday|"
         r"sunday)|weekdays)\b", re.I),
 }
+
+_TRIGGERS["vscode"] = re.compile(
+    r"\b(vs ?code|v s code|visual studio( code)?|claude(?: code)? (?:panel|extension|chat|session|sidebar|window|in)|"
+    r"claude code|command palette|zen mode|side ?bar|split (?:the )?editor|format (?:the |this )?(?:document|file|code)|"
+    r"git (?:pull|push|fetch|sync|stage)|new terminal|(?:ask|tell|prompt) claude|the editor)\b", re.I)
 
 _TRIGGERS["phone"] = re.compile(r"\b(phone|mobile|telegram|send (?:it |this |that )?(?:to )?me|send me|"
                                 r"share (?:it |this |that )?with me)\b", re.I)

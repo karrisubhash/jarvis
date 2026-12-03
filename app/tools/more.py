@@ -9,8 +9,8 @@ from pydantic import Field
 from app.security.risk import RiskLevel
 from app.tools.base import Tool, ToolArgs, ToolContext, ToolResult
 
-GroupName = Literal["web", "files", "terminal", "ui", "accounts", "organizer", "browser", "pc", "docs", "routines",
-                    "phone"]
+GroupName = Literal["web", "files", "terminal", "vscode", "ui", "accounts", "organizer", "browser", "pc", "docs",
+                    "routines", "phone"]
 
 
 class MoreToolsArgs(ToolArgs):
@@ -22,7 +22,7 @@ class MoreToolsTool(Tool):
     description = ("Load tools you lack: web (search, lookup, media), files, terminal (commands, coding), ui (app "
                    "screens, windows, clipboard), accounts (email, calendar, WhatsApp, YouTube, contacts), organizer "
                    "(timers, lists, maths, news, voice), browser (tabs), pc (power, theme, screenshots, Wi-Fi), "
-                   "docs (Office files), routines, phone (send to their phone).")
+                   "docs (Office files), routines, phone (send to their phone), vscode (VS Code, its Claude panel).")
     risk_level = RiskLevel.READ_ONLY
     Args = MoreToolsArgs
     parallel_safe = True

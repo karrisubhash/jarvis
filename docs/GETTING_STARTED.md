@@ -195,6 +195,7 @@ Things to try:
 - Files: "list my downloads", "create a file called notes.txt on the desktop", "read my todo file", "move report.pdf to documents" (deleting goes to the Recycle Bin, and always asks)
 - Commands: "run git status in my jarvis folder", "ping google.com"; anything that changes something asks first
 - Coding: "open Claude Code in the jarvis folder and add a settings page" starts Claude Code in a new terminal
+- VS Code: "ask Claude Code in VS Code to add a settings page" types the prompt into the Claude Code panel and sends it (it asks first, and reads the answer back if you say "and tell me what it says"); "what did Claude say?", "new Claude session", "accept the changes"; "save all in VS Code", "toggle the terminal", "git pull in VS Code"; "run npm test in a VS Code terminal"; "open the atlas folder in VS Code"; "go to line 40 of main.py in VS Code". Say the project name to pick a window ("in the jarvis project"). Jarvis never answers Claude Code's own permission prompts: that stays your decision, and it won't touch a draft you are typing in Claude's box
 - Use an app: "in WhatsApp search for Chandu and send hi" - Jarvis reads the screen to find the right chat and button
 - Accounts (after the setup above): "check my email", "read the email from the bank", "reply to it saying I'll call tomorrow", "how many subscribers does my channel have?", "WhatsApp Chandu that I'm running late", "write a LinkedIn post about my project", "remember that Anita's number is 98765 43210"
 - Apps: "open WhatsApp", "open the camera", "is Chrome running?", "close Notepad" (asks for confirmation)
@@ -362,7 +363,8 @@ app/
   tools/             base.py (Tool contract), registry.py, applications.py, keyboard.py,
                      controls.py (websites, settings, volume/brightness), system.py, windows.py,
                      web.py (search, read pages, play media), files.py, terminal.py (commands,
-                     Claude Code), desktop.py (screen, window, clipboard), more.py,
+                     Claude Code), vscode.py (VS Code: Claude panel, commands, terminal), desktop.py (screen,
+                     window, clipboard), more.py,
                      email.py (Gmail), youtube.py, whatsapp.py, social.py, contacts.py
   integrations/      oauth.py (browser sign-in, tokens), google.py (REST client), contacts.py, connect.py
   security/          risk.py, permissions.py, confirmation.py, killswitch.py

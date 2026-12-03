@@ -22,7 +22,7 @@ CASES_FILE = Path(__file__).with_name("cases_offline.yaml")
 QUICK_TOOLS = {"open_application", "close_application", "is_application_running", "system_info",
                "system_control", "open_settings", "open_website", "type_text", "press_keys",
                "play_media", "weather", "web", "memory", "reminder", "lists", "calculate", "news", "briefing", "voice",
-               "whatsapp", "files", "browser"}
+               "whatsapp", "files", "browser", "vscode"}
 # Start-menu apps a typical laptop has, so results don't depend on what is installed here.
 FAKE_INSTALLED_APPS = [("WhatsApp", "5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App"),
                        ("Camera", "Microsoft.WindowsCamera_8wekyb3d8bbwe!App"),

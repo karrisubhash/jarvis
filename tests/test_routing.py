@@ -114,7 +114,7 @@ def test_the_saving_is_real():
 
 def test_more_tools_is_small_and_validated():
     spec = MoreToolsTool.spec()
-    assert len(spec.description) + len(json.dumps(spec.input_schema)) < 650  # ten groups (was six, < 600)
+    assert len(spec.description) + len(json.dumps(spec.input_schema)) < 700  # twelve groups (was six, < 600)
     assert set(json.dumps(spec.input_schema)) and all(g in json.dumps(spec.input_schema) for g in GROUPS)
     from pydantic import ValidationError
 
