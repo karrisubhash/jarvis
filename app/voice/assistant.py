@@ -34,7 +34,7 @@ _STOP = {"stop", "cancel", "never mind", "nevermind", "forget it", "stop it"}
 # Back to waiting for the wake word (Jarvis keeps running).
 _SLEEP = {"go to sleep", "go back to sleep", "sleep", "sleep mode", "go to sleep mode", "you can sleep",
           "you can go to sleep", "stop listening", "that s all", "thats all", "that will be all",
-          "goodnight", "good night"}
+          "goodnight", "good night", "put jarvis to sleep", "put yourself to sleep"}
 # Quit Jarvis entirely.
 _EXIT = {"exit", "quit", "goodbye", "bye", "bye bye", "shut down", "shut yourself down", "shut down jarvis",
          "turn off", "turn yourself off"}
@@ -389,6 +389,8 @@ class VoiceAssistant:
         self._announced = False
         self._ignored_this_turn = False   # the last request was dropped: it doesn't keep Jarvis awake
         self._mic_warned = False
+        self._awake = False                       # in a conversation session (listening without the wake word)
+        self._sleep_requested = threading.Event()  # "go to sleep" sent from the phone
 
     # -- agent events: without a runner, say "working on it" for slow requests (README §47)
     def on_agent_event(self, event: str, data: dict[str, Any]) -> None:
@@ -433,12 +435,40 @@ class VoiceAssistant:
             return None
         return self._process(text)
 
+    def request_sleep(self) -> str:
+        """'Go to sleep' sent from somewhere else (the phone): stop listening at the PC, as if it had been said
+        here. The session ends at its next quiet moment, and anything heard meanwhile is dropped. Returns what to
+        tell the sender."""
+        wake = self.agent.settings.agent.wake_word
+        if not self._awake:
+            return f'I\'m already asleep at the PC. Say "{wake}" there when you need me.'
+        self._sleep_requested.set()
+        return f'Going to sleep: I\'ve stopped listening at the PC. Say "{wake}" there when you need me.'
+
     def _session(self) -> str:
         """Keep taking requests until 'go to sleep', 'goodbye' or a long silence."""
+        self._sleep_requested.clear()  # asked before this session began
+        self._awake = True
+        try:
+            return self._session_loop()
+        finally:
+            self._awake = False
+
+    def _asked_to_sleep(self) -> bool:
+        if not self._sleep_requested.is_set():
+            return False
+        self._sleep_requested.clear()
+        log.info("Going to sleep (asked from the phone)")
+        self.io.say("Going to sleep.")
+        return True
+
+    def _session_loop(self) -> str:
         last_activity = time.monotonic()
         first = True  # the first request after the wake word is meant for Jarvis
         self._warm_connection()
         while True:
+            if self._asked_to_sleep():
+                return "sleep"
             self._service_safely()
             if self._take_wake_interrupt():
                 first = True  # the user called Jarvis while it was talking: what follows is for Jarvis
@@ -451,6 +481,10 @@ class VoiceAssistant:
                 continue
             if self.runner is not None and self.runner.active():
                 last_activity = time.monotonic()  # busy is not idle
+            if self._asked_to_sleep():
+                if text:
+                    log.info("Dropped %r: heard after being asked to go to sleep", text)
+                return "sleep"
             if text is None:  # nobody spoke (or there is something to announce)
                 self._microphone_lost()
                 if self.idle_sleep_s and time.monotonic() - last_activity >= self.idle_sleep_s:
@@ -665,6 +699,8 @@ class VoiceAssistant:
 
     def _has_work(self) -> bool:
         """Something for this loop to do besides listening: a question to ask or a result to read out."""
+        if self._sleep_requested.is_set():
+            return True
         if self.broker is not None and self.broker.waiting():
             return True
         if self.organizer is not None and self.organizer.has_due():

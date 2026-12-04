@@ -470,8 +470,8 @@ class PcArgs(ToolArgs):
 
 class PcTool(Tool):
     name = "pc"
-    description = ("Computer: shut down, restart, sleep, sign out, dark/light mode, screenshot, empty Recycle Bin, "
-                   "wallpaper, Wi-Fi, Bluetooth, network info, busiest apps, force quit an app.")
+    description = ("Computer: shut down, restart, sleep (the PC, not Jarvis), sign out, dark/light mode, screenshot, "
+                   "empty Recycle Bin, wallpaper, Wi-Fi, Bluetooth, network info, busiest apps, force quit an app.")
     risk_level = RiskLevel.LOW  # raised or lowered per action in assess_risk
     Args = PcArgs
     timeout_s = 30

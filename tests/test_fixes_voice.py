@@ -89,6 +89,24 @@ def test_a_request_that_was_acted_on_does_keep_jarvis_awake(monkeypatch):
     assert io.listens == 4 and io.said == ["Done.", "Going to sleep."]
 
 
+def test_go_to_sleep_from_the_phone_ends_the_session_and_drops_what_was_heard(monkeypatch):
+    assistant, io = _loop(monkeypatch, [])
+    assert "already asleep" in assistant.request_sleep()          # not in a session: nothing to stop
+
+    def listen(status="", interrupt=None, allow_continue=True):
+        io.listens += 1
+        assert "stopped listening" in assistant.request_sleep()
+        assert interrupt is not None and interrupt()               # the wait for speech is cut short
+        return "Saira, Saira, Chotana. Chotana."                    # a song, still being transcribed
+
+    io.listen = listen
+    handled = []
+    assistant.agent.handle = lambda text: handled.append(text)
+    assert assistant._session() == "sleep"
+    assert handled == [] and io.said == ["Going to sleep."] and io.listens == 1
+    assert "already asleep" in assistant.request_sleep()          # the session is over
+
+
 class BrokenOrganizer:
     def __init__(self):
         self.calls = 0

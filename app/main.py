@@ -328,6 +328,8 @@ def run_voice(settings: Settings, cancel: CancelToken, push_to_talk: bool, stop_
                                classifier=agent.classify_overheard if agent.classifier is not None else None,
                                organizer=organizer_of(agent), listening=voice.listening,
                                verify_wake=voice.verify_wake)
+    if bridge is not None:
+        bridge.on_sleep = assistant.request_sleep  # "go to sleep" from the phone stops the listening here
     if stop_hooks is not None:
         stop_hooks.hooks.append(speaker.stop)
         if broker is not None:

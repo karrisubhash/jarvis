@@ -72,6 +72,9 @@ class TelegramBridge:
         self._workers = ThreadPoolExecutor(max_workers=2, thread_name_prefix="telegram")
         self._ignored: set[int] = set()
         self._thread: threading.Thread | None = None
+        # "Go to sleep" from the phone means stop listening at the PC (the voice loop's request_sleep, set by
+        # voice mode); the model took it as "put the computer to sleep" when it was sent on.
+        self.on_sleep: Callable[[], str] | None = None
 
     # -- running ------------------------------------------------------------------------------
 
@@ -153,6 +156,11 @@ class TelegramBridge:
             self.notify("Stopped everything.")
             return
         if self._answers_question(text):
+            return
+        if _means_sleep(text):
+            self.notify(self.on_sleep() if self.on_sleep is not None else
+                        "I'm not listening for your voice at the PC, so there's nothing to put to sleep. "
+                        "To put the computer itself to sleep, send \"put the computer to sleep\".")
             return
         self._workers.submit(self._run_request, text)
 
@@ -262,6 +270,14 @@ class TelegramBridge:
             if not question.done.is_set():
                 question.answer = Answer("no")
                 question.done.set()
+
+
+def _means_sleep(text: str) -> bool:
+    """'Go to sleep', 'Jarvis, stop listening', 'sleep': the phrases that put the voice loop to sleep. 'Put the
+    computer to sleep' is not one of them; it goes to the model as usual."""
+    from app.voice.assistant import control_command
+
+    return control_command(text) == "sleep"
 
 
 def start_telegram(settings: Any, agent: Any, routing: RoutingConfirmer | None, organizer: Any = None,

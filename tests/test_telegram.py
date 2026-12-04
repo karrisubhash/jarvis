@@ -325,6 +325,22 @@ def test_help_stop_and_non_text(bridge):
     assert bridge.agent.cancel.reasons == ["stopped from Telegram"] and bridge.agent.requests == []
 
 
+def test_go_to_sleep_from_the_phone_stops_the_listening_not_the_computer(bridge):
+    """Sent on to the model, "Go to sleep" became "put the computer to sleep?" (seen in real use)."""
+    asked = []
+    bridge.on_sleep = lambda: asked.append(1) or "Going to sleep: I've stopped listening at the PC."
+    bridge.process([private(1, OWNER, "Go to sleep"), private(2, OWNER, "Jarvis, stop listening")])
+    assert asked == [1, 1] and bridge.agent.requests == []
+    assert texts(bridge) == ["Going to sleep: I've stopped listening at the PC."] * 2
+    bridge.process([private(3, OWNER, "Put the computer to sleep")])
+    assert bridge.agent.requests == [("Put the computer to sleep", ORIGIN)]
+
+
+def test_go_to_sleep_without_a_voice_loop_says_so(bridge):
+    bridge.process([private(1, OWNER, "go to sleep")])
+    assert bridge.agent.requests == [] and "nothing to put to sleep" in texts(bridge)[0]
+
+
 def test_a_failing_request_still_gets_an_answer(bridge):
     def boom(text, origin=""):
         raise RuntimeError("x")
