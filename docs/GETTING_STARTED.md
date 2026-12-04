@@ -60,7 +60,7 @@ Restart Jarvis (or unzip the new `Jarvis-0.6` download) to pick it up. One small
 - "Explain / translate / rewrite / summarise **this**": Jarvis copies the text you've selected (`clipboard selection`), then puts your clipboard back.
 - Long text (letters, essays, emails) is **pasted in one go** instead of typed at 30 characters a second, and your clipboard text is put back. If you have a picture or files copied, it types instead so they aren't lost.
 
-**The browser** (Chrome, Edge, Brave, Firefox): "new tab", "open youtube.com in a new tab", "close this tab", "switch to the Gmail tab", "go back", "refresh", "read this page", "what is this page about", "what tabs are open", "find pricing on this page", "zoom in", "bookmark this page", "reopen the closed tab", "open an incognito window", "show my downloads".
+**The browser** (Chrome, Edge, Brave, Firefox): "new tab", "open youtube.com in a new tab", "close this tab" (or "the recent tab"), "switch to the Gmail tab", "go back", "refresh", "read this page", "what is this page about", "what tabs are open", "find pricing on this page", "zoom in", "bookmark this page", "reopen the closed tab", "open an incognito window", "show my downloads".
 
 **The computer** (`pc`): "shut down the computer in 10 minutes", "restart the PC", "put the computer to sleep", "sign me out", "cancel the shutdown"; these always ask first, and Jarvis waits the time itself and then shuts down *without forcing*, so apps can still ask to save. "Take a screenshot (of this window) (and open it)" (saved in Pictures\Screenshots and copied), "turn on dark mode", "empty the recycle bin" (asks), "turn off Wi-Fi" / "turn Bluetooth on" / "is Bluetooth on", "what's my IP", "what Wi-Fi am I on", "why is my laptop so slow" (the busiest apps), "force quit Spotify" (asks), "set my wallpaper to ...".
 
@@ -198,7 +198,7 @@ Things to try:
 - VS Code: "ask Claude Code in VS Code to add a settings page" types the prompt into the Claude Code panel and sends it (it asks first, and reads the answer back if you say "and tell me what it says"); "what did Claude say?", "new Claude session", "accept the changes"; "save all in VS Code", "toggle the terminal", "git pull in VS Code"; "run npm test in a VS Code terminal"; "open the atlas folder in VS Code"; "go to line 40 of main.py in VS Code". Say the project name to pick a window ("in the jarvis project"). Jarvis never answers Claude Code's own permission prompts: that stays your decision, and it won't touch a draft you are typing in Claude's box
 - Use an app: "in WhatsApp search for Chandu and send hi" - Jarvis reads the screen to find the right chat and button
 - Accounts (after the setup above): "check my email", "read the email from the bank", "reply to it saying I'll call tomorrow", "how many subscribers does my channel have?", "WhatsApp Chandu that I'm running late", "write a LinkedIn post about my project", "remember that Anita's number is 98765 43210"
-- Apps: "open WhatsApp", "open the camera", "is Chrome running?", "close Notepad" (asks for confirmation)
+- Apps: "open WhatsApp", "open the camera", "is Chrome running?", "close Notepad" (asks for confirmation), "close the placements VS Code window" or "close the Projects folder" (just that window; if several fit, Jarvis asks which)
 - Writing: "open Notepad and write a short to-do list for today", "type 'running 10 minutes late' in WhatsApp and send it" (asks before sending)
 - Web: "open YouTube", "search the web for the weather in Pune", "open ChatGPT and ask it to explain recursion"
 - Laptop: "set the volume to 30", "mute", "next song", "brightness up", "open Bluetooth settings", "lock the computer", "what's my battery level?"
@@ -220,7 +220,7 @@ Safety rules for typing:
 - "Jarvis, goodbye" quits Jarvis completely.
 - These phrases work without "Jarvis" only right after the wake word or right after Jarvis has spoken. Any other time, include "Jarvis" ("Jarvis, goodbye", "Jarvis, stop"), so someone saying "okay, bye" on a call near your laptop can't quit or silence it.
 - It also falls asleep by itself after 5 minutes without speech (`voice.idle_sleep_s`, 0 = never).
-- While awake it also hears videos and other people. Single stray words ("No", "Umm") are ignored, and for anything longer the model is allowed to answer "IGNORE" when it isn't a request. It's still best to put it to sleep when you're done.
+- While awake it also hears videos and other people. Single stray words ("No", "Umm") are ignored, and for anything longer the model is allowed to answer "IGNORE" when it isn't a request. Speech soon after Jarvis spoke counts as a follow-up only if it starts like a request, briefly answers Jarvis's question, or passes the same quick check as overheard speech; song lyrics (words repeated back to back) never do. It's still best to put it to sleep when you're done.
 - Set `voice.conversation_mode: false` to need the wake word for every request again.
 
 **Speech recognition.** Jarvis sends each utterance to Whisper large-v3-turbo on Groq (the same `GROQ_API_KEY`, free, about half a second) and falls back to the local `base.en` model if that's unreachable or rate-limited. Nothing is sent while Jarvis waits for "Hey Jarvis" (that runs on this laptop). While it's awake, each stretch of speech it detects is uploaded for transcription - yours, but also anyone else talking or a video playing nearby - so put it to sleep when you're done. Set `voice.stt_engine: local` to keep all audio on this laptop (less accurate), or `cloud` to never load the local model.
@@ -269,7 +269,8 @@ It's free, and nothing on the PC is opened to the internet: Jarvis fetches the m
 
 **Then, from your phone:** "open my Projects folder", "send me my resume", "send me a screenshot of my screen",
 "is my download finished?", "remind me at 6 pm to call home", "what's on my calendar today?". Replies come back
-in the chat. `/help` lists examples; `/stop` stops everything Jarvis is doing.
+in the chat. `/help` lists examples; `/stop` stops everything Jarvis is doing; "go to sleep" stops it listening
+at the PC (say "Hey Jarvis" there to wake it), while "put the computer to sleep" sleeps the PC.
 
 **Safety, plainly:**
 - Only the Telegram account that sent the code is listened to. Anyone else who finds your bot is ignored
