@@ -147,6 +147,17 @@ def overheard_local_verdict(text: str, active: bool = False) -> str:
     return "ask" if first in _REQUEST_STARTS else "ignore"
 
 
+def sounds_like_song(text: str) -> bool:
+    """Lyrics or chanting, not a request: words repeated back to back more than once ("Saira, Saira, Chotana.
+    Chotana. Vera, Vera" - a song heard on 2026-12-04, which was typed into an open document), or a long stretch
+    made of a few words over and over."""
+    words = re.sub(r"[^\w' ]+", " ", text.lower()).split()
+    if len(words) < 4:
+        return False
+    repeats = sum(1 for a, b in zip(words, words[1:]) if a == b)
+    return repeats >= 2 or (len(words) >= 8 and len(set(words)) / len(words) < 0.5)
+
+
 # What speech recognition writes for "Hey Jarvis" (it is often heard with an accent, or half cut off).
 _WAKE_SOUNDS = r"j[ae]r+[vw][iey][sz]h?|j[ae]r[vw]as|charvis|harvis|garvis|yarvis|jar\s?vis|jaar?vis"
 _WAKE_PHRASE = re.compile(rf"\b(?:{_WAKE_SOUNDS})\b|\b(?:hey|hi|ok|okay)[\s,.]+travis\b", re.I)
@@ -498,8 +509,9 @@ class VoiceAssistant:
                 continue
             # Meant for Jarvis: the first request, or one that follows Jarvis's last words closely
             # (an answer to its question, "and in Delhi?"). Everything else was merely overheard.
+            followup = not first and self.io.in_followup()
             try:
-                outcome = self._process(text, addressed=first or self.io.in_followup())
+                outcome = self._process(text, addressed=first or followup, followup=followup)
             except Exception:
                 log.exception("Handling %r failed; carrying on", text)
                 self._say_failure()
@@ -545,9 +557,10 @@ class VoiceAssistant:
             threading.Thread(target=_beep, daemon=True).start()
         return True
 
-    def _process(self, text: str, addressed: bool = True) -> str | None:
+    def _process(self, text: str, addressed: bool = True, followup: bool = False) -> str | None:
         """Handle one transcribed request. Returns 'sleep' or 'exit' to leave the session.
-        `addressed` is False for speech merely overheard while Jarvis is awake."""
+        `addressed` is False for speech merely overheard while Jarvis is awake. `followup`: it counts as
+        addressed only because it came soon after Jarvis spoke, so it gets a light check (see _plausible_followup)."""
         self.echo(f"You: {text}")
         self._ignored_this_turn = False
         command = control_command(text)
@@ -593,9 +606,11 @@ class VoiceAssistant:
                 self._task_command(*task_command)
                 return None
 
-        overheard = (not addressed and not direct and not re.search(r"\bjarvis\b", text, re.I)
-                     and self.listening != "open")
+        named = direct or re.search(r"\bjarvis\b", text, re.I) is not None
+        overheard = not addressed and not named and self.listening != "open"
         if overheard and not self._worth_answering(request):
+            return None
+        if followup and not named and self.listening != "open" and not self._plausible_followup(request):
             return None
         if not addressed and not direct and self.listening == "open" and looks_like_chatter(request):
             self._note_ignored(request)
@@ -622,6 +637,37 @@ class VoiceAssistant:
             return True
         if decision is False:
             log.info("Ignored background speech (not for Jarvis): %r", request)
+            self._note_ignored(request)
+            return False
+        return True
+
+    def _plausible_followup(self, request: str) -> bool:
+        """Speech soon after Jarvis spoke is usually the user's answer or next request, but a song, the TV or people
+        talking nearby land there too, and each reply to them opened the window again (on 2026-12-04 a song's
+        lyrics were typed into an open document that way). A follow-up that starts like a request, or a short
+        answer to Jarvis's question, goes ahead at once; lyrics are dropped; anything else is checked by the same
+        tiny model call as overheard speech, which sees what Jarvis last said."""
+        verdict = overheard_local_verdict(request, active=True)
+        if verdict == "pass":
+            return True
+        if sounds_like_song(request):
+            log.info("Ignored background speech (sounds like a song): %r", request)
+            self._note_ignored(request)
+            return False
+        if verdict == "ask":
+            return True
+        last = getattr(self.io, "last_said", "") or ""
+        if last.rstrip().endswith("?") and len(request.split()) <= 6:
+            return True  # "Mom." / "The 10th." / "Yes, the second one"
+        if self.classifier is None:
+            return True
+        try:
+            decision = self.classifier(request, last)
+        except Exception:
+            log.exception("Checking a follow-up failed; treating it as a request")
+            return True
+        if decision is False:
+            log.info("Ignored background speech after a reply (not for Jarvis): %r", request)
             self._note_ignored(request)
             return False
         return True

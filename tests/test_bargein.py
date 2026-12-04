@@ -319,7 +319,7 @@ def test_conversation_treats_speech_after_a_wake_interrupt_as_addressed():
     assistant = VoiceAssistant(agent, io, None, chime=False, conversation=True)
     seen = []
 
-    def process(text, addressed=True):
+    def process(text, addressed=True, followup=False):
         seen.append((text, addressed))
         if text == "go to sleep":
             return "sleep"

@@ -13,6 +13,7 @@ from app.voice.assistant import (
     VoiceAssistant,
     VoiceIO,
     overheard_local_verdict,
+    sounds_like_song,
     sounds_like_wake_phrase,
 )
 
@@ -129,6 +130,65 @@ def test_saying_jarvis_still_overrides_everything():
     assistant = make(classifier=lambda heard, last: False)
     assistant._process("Jarvis open the door for me", addressed=False)
     assert assistant.agent.handled == ["open the door for me"]
+
+
+# -- speech that follows a reply -------------------------------------------------------------------------
+# On 2026-12-04 background talk kept answering Jarvis's replies, each reply opened the follow-up window again,
+# and a song's lyrics were taken as a request and typed into an open document.
+
+SONG = "Saira, Saira, Chotana. Chotana. Vera, Vera, Beats, Beats, and Sanger. Chotana."
+
+
+@pytest.mark.parametrize("text, song", [
+    (SONG, True),
+    ("la la la la la la", True),
+    ("na na na hey hey hey goodbye", True),
+    ("open the file and the folder and the app", False),
+    ("it's very very cold in Delhi today", False),                   # one repeat is ordinary speech
+    ("send hi to Nogzai", False), ("Yes yes", False), ("", False),
+])
+def test_what_sounds_like_a_song(text, song):
+    assert sounds_like_song(text) is song
+
+
+def followup_assistant(last_said, decision=False):
+    asked = []
+    io = FakeIO(since=5)
+    io.last_said = last_said
+    assistant = make(io, classifier=lambda heard, last: asked.append((heard, last)) or decision)
+    return assistant, asked
+
+
+def test_a_song_right_after_a_reply_is_not_a_request():
+    assistant, asked = followup_assistant("Understood. How can I assist you?", decision=True)
+    assistant._process(SONG, addressed=True, followup=True)
+    assert assistant.agent.handled == [] and asked == [] and f"  (ignored: {SONG})" in assistant.echoed
+
+
+def test_talk_after_a_reply_is_checked_with_what_jarvis_said():
+    assistant, asked = followup_assistant("Top stories: one, two, three.", decision=False)
+    assistant._process("I think you don't discuss about the color. I'm here to talk.", addressed=True,
+                       followup=True)
+    assert assistant.agent.handled == [] and asked[0][1] == "Top stories: one, two, three."
+    assistant, _ = followup_assistant("It's 24 degrees in Pune.", decision=True)
+    assistant._process("And in Delhi?", addressed=True, followup=True)
+    assert assistant.agent.handled == ["And in Delhi?"]
+
+
+def test_follow_ups_that_need_no_check():
+    assistant, asked = followup_assistant("Which contact should I message?")
+    assistant._process("Nagesh, on WhatsApp.", addressed=True, followup=True)      # a short answer to the question
+    assistant._process("Open the placements folder in VS Code", addressed=True, followup=True)
+    assistant._process("Jarvis, la la la la", addressed=True, followup=True)       # named: never second-guessed
+    assert assistant.agent.handled == ["Nagesh, on WhatsApp.", "Open the placements folder in VS Code",
+                                       "la la la la"]
+    assert asked == []
+
+
+def test_the_first_request_after_the_wake_word_is_never_second_guessed():
+    assistant, asked = followup_assistant("Going to sleep.")
+    assistant._process("My son's birthday is on Friday, it's a big one", addressed=True)
+    assert assistant.agent.handled == ["My son's birthday is on Friday, it's a big one"] and asked == []
 
 
 # -- a faint wake word -----------------------------------------------------------------------------------
