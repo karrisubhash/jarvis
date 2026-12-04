@@ -1888,15 +1888,35 @@ class Win32Clipboard:
             win32clipboard.CloseClipboard()
 
     def set_text(self, text: str) -> None:
+        self._write(text, [])
+
+    def _write(self, text: str | None, formats: list[tuple[int, bytes]]) -> None:
+        """Replace the clipboard with `text` and `formats`. Windows now and then refuses the write
+        ("SetClipboardData: The handle is invalid", seen live while Chrome had focus); a fresh
+        open usually works, so it is tried three times before giving up with a ToolError."""
+        import pywintypes
         import win32clipboard
 
-        self._open()
-        try:
-            win32clipboard.EmptyClipboard()
-            if text:
-                win32clipboard.SetClipboardData(win32clipboard.CF_UNICODETEXT, text)
-        finally:
-            win32clipboard.CloseClipboard()
+        failure: Exception | None = None
+        for attempt in range(3):
+            self._open()
+            try:
+                win32clipboard.EmptyClipboard()
+                if text:
+                    win32clipboard.SetClipboardData(win32clipboard.CF_UNICODETEXT, text)
+                for fmt, data in formats:
+                    try:
+                        win32clipboard.SetClipboardData(fmt, data)
+                    except (pywintypes.error, TypeError) as exc:
+                        log.debug("Couldn't put clipboard format %s back: %s", fmt, exc)
+                return
+            except pywintypes.error as exc:
+                log.info("Writing to the clipboard failed (%s); trying again", exc)
+                failure = exc
+            finally:
+                win32clipboard.CloseClipboard()
+            time.sleep(self.delay_s * (attempt + 1))
+        raise ToolError("Windows wouldn't let me put text on the clipboard.", ErrorType.APPLICATION) from failure
 
     def holds_other_content(self) -> bool:
         """Whether the clipboard holds something that can't be read back and put again after Jarvis borrows it:
@@ -1940,21 +1960,7 @@ class Win32Clipboard:
 
     def restore(self, text: str | None, formats: list[tuple[int, bytes]]) -> None:
         """Put back what get_text() and snapshot() found."""
-        import pywintypes
-        import win32clipboard
-
-        self._open()
-        try:
-            win32clipboard.EmptyClipboard()
-            if text:
-                win32clipboard.SetClipboardData(win32clipboard.CF_UNICODETEXT, text)
-            for fmt, data in formats:
-                try:
-                    win32clipboard.SetClipboardData(fmt, data)
-                except (pywintypes.error, TypeError) as exc:
-                    log.debug("Couldn't put clipboard format %s back: %s", fmt, exc)
-        finally:
-            win32clipboard.CloseClipboard()
+        self._write(text, formats)
 
 
 # Windows rebuilds CF_TEXT, CF_OEMTEXT and CF_LOCALE from CF_UNICODETEXT, so they are never saved by themselves.
@@ -1970,24 +1976,30 @@ def clipboard_save(clipboard: Any) -> tuple[str | None, list[tuple[int, bytes]]]
     them, its other formats (clipboards without snapshot(), like test fakes, are text-only)."""
     try:
         text = clipboard.get_text()
-    except ToolError:
+    except Exception as exc:  # ToolError, or a raw pywintypes.error from Windows
+        log.info("Couldn't read the clipboard to keep it: %s", exc)
         text = None
     take = getattr(clipboard, "snapshot", None)
     try:
         formats = take() if take is not None else []
-    except ToolError:
+    except Exception as exc:
+        log.info("Couldn't read the clipboard's other formats to keep them: %s", exc)
         formats = []
     return text, formats or []
 
 
 def clipboard_restore(clipboard: Any, saved: tuple[str | None, list[tuple[int, bytes]]]) -> None:
+    """Put the user's clipboard back. A failure here is logged, never raised: the text has already
+    been pasted, and reporting the paste as failed made the model paste it again elsewhere."""
     text, formats = saved
     put = getattr(clipboard, "restore", None)
-    with contextlib.suppress(ToolError):
+    try:
         if formats and put is not None:
             put(text, formats)
         elif text is not None:
             clipboard.set_text(text)
+    except Exception as exc:
+        log.warning("Couldn't put the clipboard back after pasting: %s", exc)
 
 
 class ClipboardArgs(ToolArgs):

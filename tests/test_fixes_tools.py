@@ -325,7 +325,12 @@ class FakeWin32Clipboard:
     def SetClipboardData(self, fmt, data):
         if fmt in self.refuse_set:
             raise pywintypes.error(5, "SetClipboardData", "denied")
+        if self.invalid_handle_times > 0:
+            self.invalid_handle_times -= 1
+            raise pywintypes.error(6, "SetClipboardData", "The handle is invalid.")
         self.items[fmt] = data
+
+    invalid_handle_times = 0
 
 
 HTML, RTF = 0xC0A0, 0xC0A1
@@ -354,6 +359,44 @@ def test_restore_keeps_going_when_one_format_is_refused(monkeypatch):
     fake.refuse_set = {HTML}
     Win32Clipboard().restore("cells", [(HTML, b"<table>"), (RTF, b"{\\rtf1}")])
     assert fake.items == {13: "cells", RTF: b"{\\rtf1}"}
+
+
+def test_a_refused_clipboard_write_is_tried_again(monkeypatch):
+    """Seen live: SetClipboardData failed once with "The handle is invalid"."""
+    fake = FakeWin32Clipboard({13: "old"})
+    fake.install(monkeypatch)
+    fake.invalid_handle_times = 1
+    Win32Clipboard(delay_s=0.001).set_text("new")
+    assert fake.items == {13: "new"}
+    fake.invalid_handle_times = 1
+    Win32Clipboard(delay_s=0.001).restore("cells", [(HTML, b"<table>")])
+    assert fake.items == {13: "cells", HTML: b"<table>"}
+
+
+def test_a_clipboard_that_keeps_refusing_gives_a_tool_error_not_a_crash(monkeypatch):
+    fake = FakeWin32Clipboard({})
+    fake.install(monkeypatch)
+    fake.invalid_handle_times = 99
+    with pytest.raises(ToolError):
+        Win32Clipboard(delay_s=0.001).set_text("new")
+
+
+def test_a_paste_that_worked_is_not_failed_by_putting_the_clipboard_back(monkeypatch):
+    """The text was pasted, then restoring the user's clipboard raised a raw pywintypes.error and
+    type_text reported a crash; the model then pasted the same text somewhere else."""
+    from app.config.settings import KeyboardToolSettings
+    from app.tools.applications import AppResolver
+    from app.tools.keyboard import TypeTextTool
+
+    class Broken(RichClipboard):
+        def restore(self, text, formats):
+            raise pywintypes.error(6, "SetClipboardData", "The handle is invalid.")
+
+    tool = TypeTextTool(AppResolver({}), KeyboardToolSettings())
+    tool.clipboard = Broken()
+    monkeypatch.setattr(tool, "_send", lambda events, window, ctx, check_modifiers=True: None)
+    monkeypatch.setattr(CTX.cancel, "sleep", lambda s: False)
+    assert tool._paste("hello there", SimpleNamespace(hwnd=1), CTX) is None
 
 
 @pytest.mark.parametrize("items, other", [
