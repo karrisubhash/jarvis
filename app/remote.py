@@ -10,6 +10,7 @@ spoken one, marked origin="telegram": its confirmation questions come to the pho
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import time
 import uuid
@@ -23,6 +24,8 @@ from app.security.confirmation import Answer, ConfirmationRequest, interpret_ans
 log = logging.getLogger("jarvis.remote")
 
 ORIGIN = "telegram"
+# The 6-digit code `--connect telegram` asks for. Sent again after pairing, it is not a request.
+_PAIRING_CODE = re.compile(r"\d{6}")
 HELP = ("Send me a request as you would say it, for example:\n"
         "- open my Projects folder\n"
         "- send me my resume\n"
@@ -156,6 +159,10 @@ class TelegramBridge:
             self.notify("Stopped everything.")
             return
         if self._answers_question(text):
+            return
+        if _PAIRING_CODE.fullmatch(text):
+            self.notify("That looks like the pairing code. This chat is already connected to Jarvis, so there's "
+                        "nothing to do with it. Send a request as you would say it.")
             return
         if _means_sleep(text):
             self.notify(self.on_sleep() if self.on_sleep is not None else

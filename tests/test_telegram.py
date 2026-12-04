@@ -208,6 +208,7 @@ def test_pairing_saves_only_the_account_that_sent_the_code(settings):
     assert (link.owner_id, link.chat_id, link.bot_username) == (OWNER, OWNER, "jarvis_test_bot")
     assert (STRANGER, "That isn't the code shown on the PC. Send the 6-digit code.") in bot.sent
     assert bot.sent[-1][0] == OWNER and "Only you can use this chat" in bot.sent[-1][1]
+    assert bot.offsets[-1] == 53          # the code message is marked as read, so Jarvis never gets it as a request
 
 
 def test_pairing_ignores_group_chats(settings):
@@ -339,6 +340,14 @@ def test_go_to_sleep_from_the_phone_stops_the_listening_not_the_computer(bridge)
 def test_go_to_sleep_without_a_voice_loop_says_so(bridge):
     bridge.process([private(1, OWNER, "go to sleep")])
     assert bridge.agent.requests == [] and "nothing to put to sleep" in texts(bridge)[0]
+
+
+def test_the_pairing_code_sent_again_is_not_a_request(bridge):
+    """The code reached the running Jarvis after pairing, which tried to send a file called 772808."""
+    bridge.process([private(1, OWNER, "772808")])
+    assert bridge.agent.requests == [] and "pairing code" in texts(bridge)[0]
+    bridge.process([private(2, OWNER, "remind me in 772808 seconds")])     # numbers in a request are fine
+    assert len(bridge.agent.requests) == 1
 
 
 def test_a_failing_request_still_gets_an_answer(bridge):
