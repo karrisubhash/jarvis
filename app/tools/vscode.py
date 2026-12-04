@@ -111,6 +111,16 @@ def _words(text: str) -> set[str]:
     return set(re.findall(r"[^\W_]+", (text or "").casefold()))
 
 
+# What models write for "project" when the user named no window.
+_ANY_PROJECT = {"default", "current", "active", "any", "none", "null", "this", "front", "vs code", "vscode",
+                "visual studio code", "code"}
+
+
+def _no_project(project: str) -> bool:
+    words = [w for w in re.findall(r"[^\W_]+", project.casefold()) if w not in {"the", "window", "one", "project"}]
+    return not words or " ".join(words) in _ANY_PROJECT
+
+
 def best_window(windows: list[win.WindowInfo], foreground: win.WindowInfo | None,
                 project: str | None) -> win.WindowInfo | None:
     """The VS Code window to work in: the one whose folder matches `project`, else the one in front, else the
@@ -131,7 +141,8 @@ def best_window(windows: list[win.WindowInfo], foreground: win.WindowInfo | None
         if score:
             scored.append((score, -position, window))
     if not scored:
-        return None
+        # "project": "default" (seen in real use) or "VS Code": no window was named, so the one in front.
+        return (in_front or found[0]) if _no_project(project) else None
     best = max(item[0] for item in scored)
     tied = [item for item in scored if item[0] == best]
     for item in tied:

@@ -285,6 +285,16 @@ def test_a_window_is_picked_by_folder_name_else_the_front_one():
     assert best_window([other], None, None) is None
 
 
+@pytest.mark.parametrize("project", ["default", "VS Code", "the current window", "null"])
+def test_a_placeholder_project_means_the_window_in_front(project):
+    """The model sent "project": "default" and was told there is no VS Code window for default (real use)."""
+    a, b = window(1, "main.py - Jarvis - Visual Studio Code"), window(2, "notes - river-atlas - Visual Studio Code")
+    assert best_window([a, b], b, project) is b
+    assert best_window([a, b], None, project) is a
+    code = window(3, "app.py - code - Visual Studio Code")             # a folder really called "code" still wins
+    assert best_window([a, code], a, "code") is code
+
+
 def test_a_folder_name_beats_a_file_or_session_title_that_mentions_it():
     tab = window(1, "Jarvis tests - river-atlas - Visual Studio Code")
     folder = window(2, "main.py - Jarvis - Visual Studio Code")
