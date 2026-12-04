@@ -113,6 +113,22 @@ def test_corrections_are_whole_word_and_case_insensitive():
     assert apply_corrections("a cloud codec", fixes) == "a cloud codec"   # not inside another word
 
 
+@pytest.mark.parametrize("heard, meant", [
+    ("Open Charge GPT.", "Open ChatGPT."),                                   # both heard in real use
+    ("Write, tell me about myself in chatbp.com.", "Write, tell me about myself in ChatGPT.com."),
+    ("Open VF code.", "Open VS Code."),
+])
+def test_the_shared_corrections_fix_what_was_misheard(heard, meant):
+    """Read from settings.yaml itself (load_settings() would also load the real .env and local settings)."""
+    import pathlib
+
+    import yaml
+
+    path = pathlib.Path(__file__).resolve().parents[1] / "app" / "config" / "settings.yaml"
+    shared = yaml.safe_load(path.read_text(encoding="utf-8"))["voice"]["corrections"]
+    assert apply_corrections(heard, shared) == meant
+
+
 def test_finish_transcript_pipeline():
     segments = [Segment("Open Cloud Code.", -0.3), Segment("uh", -3.0), Segment(" Open Cloud Code.", -0.3)]
     assert finish_transcript(segments, "Jarvis.", {"cloud code": "Claude Code"}) == "Open Claude Code."

@@ -18,7 +18,7 @@ def test_local_values_merge_over_the_shared_file(tmp_path, monkeypatch):
     s = _load(tmp_path, monkeypatch, "voice:\n  vocabulary: [Asha]\n  corrections: {ashaa: Asha}\n"
                                      "integrations:\n  profiles: {linkedin: https://example.com/me}\n")
     assert s.voice.vocabulary == ["Asha"]                                  # lists replace
-    assert s.voice.corrections == {"cloud code": "Claude Code", "ashaa": "Asha"}   # mappings merge
+    assert s.voice.corrections["cloud code"] == "Claude Code" and s.voice.corrections["ashaa"] == "Asha"  # merged
     assert s.integrations.profiles.linkedin == "https://example.com/me"
     assert s.agent.wake_word == "hey jarvis"                               # everything else untouched
 

@@ -36,9 +36,9 @@ voice:
   stt_device: cpu
   stt_compute_type: int8
   # Words Whisper should spell right. Add the names of your contacts, courses, projects...
-  vocabulary: [Jarvis, WhatsApp, VS Code, Chrome, YouTube, Spotify, LeetCode, GitHub, Claude Code]  # your contacts' names go in data/settings.local.yaml
+  vocabulary: [Jarvis, WhatsApp, VS Code, Chrome, YouTube, Spotify, LeetCode, GitHub, Claude Code, ChatGPT]  # your contacts' names go in data/settings.local.yaml
   # Still misheard? Map what Jarvis wrote to what you meant (whole words, any case).
-  corrections: {"cloud code": "Claude Code"}  # personal ones (contact names) go in data/settings.local.yaml
+  corrections: {"cloud code": "Claude Code", "charge gpt": "ChatGPT", "chatbp": "ChatGPT", "vf code": "VS Code"}  # personal ones (contact names) go in data/settings.local.yaml
   # Voice activity detection: silero = a small neural network that tells speech from fans,
   # keyboards and music (recommended); energy = plain loudness.
   vad: silero
