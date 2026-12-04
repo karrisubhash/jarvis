@@ -24,7 +24,7 @@ from app.config.settings import KeyboardToolSettings
 from app.errors import ErrorType, TaskCancelled, ToolError
 from app.security.risk import RiskLevel
 from app.tools import windows as win
-from app.tools.applications import AppResolver, app_pids, validate_app_name
+from app.tools.applications import AppResolver, app_pids, normalize, validate_app_name
 from app.tools.base import Tool, ToolArgs, ToolContext, ToolResult
 
 _FOCUS_SETTLE_S = 0.3
@@ -63,6 +63,17 @@ _REFUSED_COMBOS = {
     ("ctrl", "shift", "esc"): "Use open_application to open Task Manager.",
 }
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+
+# Names for "whichever browser is open".
+_ANY_BROWSER = {"browser", "web browser", "internet browser", "default browser", "internet", "browser window"}
+# A page that is still loading has no title yet: Chrome shows "Untitled". Text typed then is lost.
+_LOADING_TITLE = re.compile(r"^(?:untitled|loading\b)", re.IGNORECASE)
+# The browser's own error pages: nowhere to type (in real use a prompt was typed into Chrome's "Privacy error" page).
+_ERROR_PAGE = re.compile(
+    r"^(?:privacy error|your connection is(?: not|n't) private|this site can't be reached|this page isn't working|"
+    r"no internet|can't reach this page|hmm, we can't reach this page|problem loading page|server not found|"
+    r"warning: potential security risk)", re.IGNORECASE)
+_PAGE_LOAD_WAIT_S = 8.0
 
 
 @dataclass(frozen=True)
@@ -111,6 +122,13 @@ def clean_text(text: str) -> str:
     would treat as editing commands (backspace, escape...)."""
     text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", "    ")
     return _CONTROL_CHARS.sub("", text)
+
+
+def _page(window: win.WindowInfo) -> str:
+    """The page title in a browser window's title, with straight apostrophes ("This site can’t be reached")."""
+    from app.tools.browser import window_page_title
+
+    return window_page_title(window.title).replace("’", "'").strip()
 
 
 def _preview(text: str, limit: int = 60) -> str:
@@ -169,14 +187,26 @@ class _KeyboardTool(Tool):
             return "That's the window I'm running in, so I won't type into it."
         return None
 
+    def _windows(self, name: str) -> tuple[str, list[win.WindowInfo]]:
+        """The named app's label and windows. "The browser" is whichever browser is open, the one in front or
+        used last first (the model wrote application="Browser" and got "Browser isn't open")."""
+        if normalize(name) in _ANY_BROWSER:
+            from app.tools.browser import browser_kind, browser_windows  # browser.py imports this module
+
+            windows = browser_windows(win.app_windows(), win.foreground_window())  # the one in front first
+            if not windows:
+                return "The browser", []
+            kind = browser_kind(windows[0].process_name)
+            return kind.label, [w for w in windows if browser_kind(w.process_name) is kind]
+        target = self.resolver.resolve(name)
+        label = target.name if target else name
+        return label, win.windows_for(app_pids(target, name, strict=False), frame_title=label)
+
     def preflight(self, args) -> ToolResult | None:
         """Refuse before asking: typing into a window that isn't open, or into Jarvis's own window or a
         terminal, can never work, so the user shouldn't be asked to approve it."""
         try:
-            name = validate_app_name(args.application)
-            target = self.resolver.resolve(name)
-            label = target.name if target else name
-            windows = win.windows_for(app_pids(target, name, strict=False), frame_title=label)
+            label, windows = self._windows(validate_app_name(args.application))
         except ToolError:
             return None
         if not windows:
@@ -189,10 +219,7 @@ class _KeyboardTool(Tool):
 
     def _focus(self, application: str, ctx: ToolContext) -> tuple[win.WindowInfo | None, str, ToolResult | None]:
         """Find the app's window, bring it to the front and confirm it has keyboard focus."""
-        name = validate_app_name(application)
-        target = self.resolver.resolve(name)
-        label = target.name if target else name
-        windows = win.windows_for(app_pids(target, name, strict=False), frame_title=label)
+        label, windows = self._windows(validate_app_name(application))
         if not windows:
             return None, label, ToolResult.failure(
                 f"{label} isn't open, so there's nothing to type into. Open it first.", ErrorType.NOT_FOUND)
@@ -258,6 +285,11 @@ class TypeTextTool(_KeyboardTool):
     paste_from = 150  # longer text is pasted through the clipboard instead
     clipboard = None  # app.tools.desktop.Win32Clipboard (a fake in tests); made on first paste
 
+    def __init__(self, resolver: AppResolver, settings: KeyboardToolSettings, check_pages: bool = True):
+        super().__init__(resolver, settings)
+        # Off for the browser tool's own typing (its address and find bars), which is never into the page.
+        self.check_pages = check_pages
+
     def assess_risk(self, args: TypeTextArgs) -> RiskLevel:
         risk = self._target_risk(args.application)
         return max(risk, RiskLevel.SENSITIVE) if args.press_enter else risk
@@ -279,6 +311,9 @@ class TypeTextTool(_KeyboardTool):
                                       ErrorType.PERMISSION_DENIED)
 
         window, label, failure = self._focus(args.application, ctx)
+        if failure:
+            return failure
+        window, failure = self._ready_page(window, label, ctx)
         if failure:
             return failure
         # Which window got the text - with no screen reading this is how the user can tell
@@ -311,6 +346,36 @@ class TypeTextTool(_KeyboardTool):
                                       typed=typed, pressed_enter=True, window=window.title)
         return ToolResult.success(f"Typed {typed} characters into {where}.",
                                   typed=typed, pressed_enter=False, window=window.title)
+
+    def _ready_page(self, window: win.WindowInfo, label: str,
+                    ctx: ToolContext) -> tuple[win.WindowInfo, ToolResult | None]:
+        """In a browser, type only into a page that has loaded and isn't an error page. Right after open_website the
+        tab is still "Untitled" and typed text is lost (in real use "Typed 117 characters into Chrome" was reported
+        while nothing reached the page), so wait for it to load; a "Privacy error" page is never typed into."""
+        from app.tools.browser import browser_kind, window_page_title  # browser.py imports this module
+
+        if not self.check_pages or browser_kind(window.process_name) is None:
+            return window, None
+        deadline = time.monotonic() + _PAGE_LOAD_WAIT_S
+        while _LOADING_TITLE.match(_page(window)):
+            if time.monotonic() >= deadline:
+                return window, ToolResult.failure(
+                    f"The page in {label} still hasn't loaded, so I didn't type anything. Try again in a moment.",
+                    ErrorType.APPLICATION, typed=0, pressed_enter=False, window=window.title)
+            if ctx.cancel.sleep(0.25):
+                raise TaskCancelled(ctx.cancel.reason)
+            current = win.foreground_window()
+            if current is None or current.hwnd != window.hwnd:
+                return window, ToolResult.failure(
+                    f"Another window took the focus while the page in {label} was loading, so I didn't type anything.",
+                    ErrorType.APPLICATION, typed=0, pressed_enter=False, window=window.title)
+            window = current
+        page = window_page_title(window.title)
+        if _ERROR_PAGE.match(_page(window)):
+            return window, ToolResult.failure(
+                f"{label} is showing an error page ('{page[:60]}'), not a place to type, so I didn't type anything. "
+                "The address may be wrong.", ErrorType.APPLICATION, typed=0, pressed_enter=False, window=window.title)
+        return window, None
 
     def _may_paste(self) -> bool:
         """Pasting borrows the clipboard; only text can be put back afterwards, so when the user has a

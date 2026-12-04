@@ -153,7 +153,10 @@ def build_default_registry(settings) -> ToolRegistry:
         from app.tools.browser import BrowserTool
 
         keys, typer = registry.get("press_keys"), registry.get("type_text")
-        return [BrowserTool(keys=keys, typer=typer)] if keys and typer else []
+        if not (keys and typer):
+            return []
+        # The browser types into its own address and find bars, never into the page: no page check there.
+        return [BrowserTool(keys=keys, typer=TypeTextTool(resolver, settings.tools.keyboard, check_pages=False))]
 
     def documents():
         from app.tools.document import DocumentTool

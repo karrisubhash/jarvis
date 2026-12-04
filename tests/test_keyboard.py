@@ -217,6 +217,58 @@ def test_types_into_the_named_app_after_focusing_it(desktop, tools, ctx):
     assert len(desktop.sent) == 30  # one character at a time, each after a responsiveness check
 
 
+# -- the browser: whichever one is open, and only a page that has loaded ----------------------------------------
+# In real use the model typed into application="Browser" ("isn't open"), into Chrome's "Privacy error" page, and into
+# a tab that was still "Untitled", where the text was lost but "Typed 117 characters" was reported.
+
+def chrome_window(desktop, monkeypatch, title, wait_s=2.0):
+    monkeypatch.setattr(win, "app_windows", lambda: list(desktop.windows))
+    monkeypatch.setattr(keyboard, "_PAGE_LOAD_WAIT_S", wait_s)
+    return desktop.add(7, "chrome.exe", title, class_name="Chrome_WidgetWin_1")
+
+
+def test_the_browser_means_whichever_browser_is_open(desktop, tools, ctx, monkeypatch):
+    chrome = chrome_window(desktop, monkeypatch, "ChatGPT - Google Chrome")
+    result = tools[0].execute(TypeTextArgs(application="the browser", text="hi"), ctx)
+    assert result.ok and result.message == 'Typed 2 characters into Chrome (window "ChatGPT - Google Chrome").'
+    assert desktop.foreground == chrome and desktop.typed == "hi"
+
+
+def test_nothing_is_typed_into_a_browser_error_page(desktop, tools, ctx, monkeypatch):
+    chrome_window(desktop, monkeypatch, "Privacy error - Google Chrome")
+    result = tools[0].execute(TypeTextArgs(application="Chrome", text="tell me about myself"), ctx)
+    assert not result.ok and "error page ('Privacy error')" in result.message and desktop.sent == []
+
+
+def test_typing_waits_for_the_page_to_load(desktop, tools, ctx, monkeypatch):
+    chrome = chrome_window(desktop, monkeypatch, "Untitled - Google Chrome")
+    loaded = win.WindowInfo(chrome.hwnd, chrome.pid, "ChatGPT - Google Chrome", chrome.class_name, chrome.process_name)
+    calls = []
+
+    def foreground():
+        calls.append(1)
+        if len(calls) > 2 and desktop.foreground.hwnd == chrome.hwnd:
+            desktop.foreground = loaded                     # the page's title arrives
+        return desktop.foreground
+
+    monkeypatch.setattr(win, "foreground_window", foreground)
+    result = tools[0].execute(TypeTextArgs(application="Chrome", text="hi"), ctx)
+    assert result.ok and result.message == 'Typed 2 characters into Chrome (window "ChatGPT - Google Chrome").'
+
+
+def test_a_page_that_never_loads_gets_nothing(desktop, tools, ctx, monkeypatch):
+    chrome_window(desktop, monkeypatch, "Untitled - Google Chrome", wait_s=0.3)
+    result = tools[0].execute(TypeTextArgs(application="Chrome", text="hi"), ctx)
+    assert not result.ok and "still hasn't loaded" in result.message and desktop.sent == []
+
+
+def test_the_browser_tools_own_typing_skips_the_page_check(desktop, ctx, monkeypatch):
+    """The browser tool types into its address bar, which is fine on an error page."""
+    chrome_window(desktop, monkeypatch, "Privacy error - Google Chrome")
+    typer = TypeTextTool(make_resolver(), KeyboardToolSettings(max_text_length=100), check_pages=False)
+    assert typer.execute(TypeTextArgs(application="Chrome", text="example.com"), ctx).ok
+
+
 def test_press_enter_sends_after_typing(desktop, tools, ctx):
     desktop.add(5, "notepad.exe", "Untitled - Notepad")
     result = tools[0].execute(TypeTextArgs(application="notepad", text="hello", press_enter=True), ctx)
