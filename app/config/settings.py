@@ -170,6 +170,11 @@ class OpenAICompatSettings(_Section):
     # Turn tool calls this service didn't make itself (another model's, or a quick command's) into
     # plain text. Gemini refuses foreign tool calls that lack its own "thought signature".
     flatten_foreign_calls: bool = False
+    # Let optional tool parameters be null in the schema sent to the service. Groq checks every
+    # tool call against the schema and fails the whole request when gpt-oss writes "project": null
+    # for a parameter typed as a plain string. Off elsewhere: Gemini refuses `anyOf` with null, and
+    # type lists such as ["string", "null"] have only been tried against Groq.
+    nullable_optionals: bool = False
 
 
 class GroqSettings(OpenAICompatSettings):
@@ -183,6 +188,7 @@ class GroqSettings(OpenAICompatSettings):
     max_history_turns: int = Field(4, ge=0)
     replay_reasoning: bool = True
     timeout_s: float = 20  # a call takes ~1 s; waiting longer than this only delays the fallback
+    nullable_optionals: bool = True
 
 
 class GeminiSettings(OpenAICompatSettings):

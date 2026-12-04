@@ -42,6 +42,15 @@ def test_schema_validation_rejects_bad_and_extra_arguments(registry, cancel):
     assert registry.get("echo").calls == []
 
 
+def test_null_argument_means_not_given(registry, cancel):
+    """gpt-oss writes "project": null for an optional parameter it has no value for."""
+    executor, _ = make_executor(registry, cancel)
+    result, _ = run(executor, "echo", text="hi", shell=None)
+    assert result.ok and result.message == "echo: hi"
+    result, _ = run(executor, "echo", text=None)  # a required one is still required
+    assert not result.ok and result.error_type is ErrorType.INVALID_COMMAND
+
+
 def test_destructive_tool_requires_confirmation(registry, cancel):
     executor, confirmer = make_executor(registry, cancel, confirm=True)
     result, task = run(executor, "delete_things", text="downloads")

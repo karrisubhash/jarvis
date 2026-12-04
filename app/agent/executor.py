@@ -177,9 +177,13 @@ class ToolExecutor:
             return ToolResult.failure(f"Unknown tool '{call.name}'.", ErrorType.INVALID_COMMAND)
         log.info("Tool selected: %s %s", call.name, redact(call.arguments))
 
-        # 1. Schema validation - never trust model-generated arguments.
+        # 1. Schema validation - never trust model-generated arguments. A null means "not given"
+        # (models write "project": null for an optional parameter they have no value for).
+        arguments = call.arguments
+        if isinstance(arguments, dict):
+            arguments = {k: v for k, v in arguments.items() if v is not None}
         try:
-            args = tool.Args.model_validate(call.arguments)
+            args = tool.Args.model_validate(arguments)
         except ValidationError as exc:
             return ToolResult.failure(_format_validation_error(exc), ErrorType.INVALID_COMMAND)
 

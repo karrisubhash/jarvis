@@ -250,3 +250,30 @@ def test_optional_fields_are_portable():
         "level": {"anyOf": [{"type": "integer"}, {"type": "null"}], "description": "Percent."}}}
     assert portable_schema(schema) == {"type": "object", "properties": {
         "level": {"type": "integer", "description": "Percent."}}}
+
+
+def test_nullable_optionals_let_null_through_for_groq():
+    """Groq fails the whole request when a tool call has "project": null and the schema says
+    plain string (seen live). Optional properties accept null there; required ones don't."""
+    from app.config.settings import GeminiSettings, GroqSettings
+    from app.llm.base import ToolSpec
+    from app.llm.openai_compat_provider import OpenAICompatProvider, portable_schema
+
+    schema = {"type": "object", "required": ["action"], "properties": {
+        "action": {"type": "string", "enum": ["read", "prompt"]},
+        "project": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": None},
+        "mode": {"type": "string", "enum": ["a", "b"], "default": "a"},
+        "wait_s": {"type": "integer", "default": 5},
+        "nested": {"type": "object", "properties": {"x": {"type": "string"}}}}}
+    out = portable_schema(schema, nullable=True)["properties"]
+    assert out["action"] == {"type": "string", "enum": ["read", "prompt"]}
+    assert out["project"]["type"] == ["string", "null"]
+    assert out["mode"]["type"] == ["string", "null"] and out["mode"]["enum"] == ["a", "b", None]
+    assert out["wait_s"]["type"] == ["integer", "null"]
+    assert out["nested"]["properties"]["x"]["type"] == ["string", "null"]
+
+    spec = ToolSpec("vscode", "VS Code.", schema)
+    groq = OpenAICompatProvider("groq", GroqSettings()).tool_param(spec)["function"]["parameters"]
+    gemini = OpenAICompatProvider("gemini", GeminiSettings()).tool_param(spec)["function"]["parameters"]
+    assert groq["properties"]["project"]["type"] == ["string", "null"]
+    assert gemini["properties"]["project"] == {"type": "string", "default": None}
