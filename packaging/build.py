@@ -11,6 +11,7 @@ once, and `python -m app.main --setup-voice`).
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import sys
@@ -30,9 +31,21 @@ BUILD = ROOT / "build"
 DIST = ROOT / "dist"
 APP_DIR = DIST / "Jarvis"
 ZIP = DIST / f"Jarvis-{APP_VERSION}-windows.zip"
-# Owner's settings that describe the owner (their contacts' names, their profiles), not the people
-# receiving copies: those get the built-in defaults.
-PERSONAL = {"voice": ["vocabulary", "corrections"], "integrations": ["profiles"]}
+# The shared settings are generic: the owner's own values (contacts' names in the speech vocabulary and
+# corrections, profile links) live in data/settings.local.yaml, which is never bundled. So the shared speech
+# vocabulary and corrections ship; profile links are dropped all the same, and the build stops if the
+# settings it would ship contain a term from the local private list that the pre-commit check uses.
+PERSONAL = {"integrations": ["profiles"]}
+PRIVATE_TERMS = ROOT / "data" / "jarvis_secrets" / "private_terms.txt"
+
+
+def private_terms_in(text: str) -> list[str]:
+    """Terms from the private list found in text, matched the way the pre-commit check matches them."""
+    if not PRIVATE_TERMS.is_file():
+        return []
+    terms = [t.strip() for t in PRIVATE_TERMS.read_text(encoding="utf-8").splitlines()
+             if t.strip() and not t.startswith("#")]
+    return [t for t in terms if re.search(r"(?<![A-Za-z])" + re.escape(t), text, re.I)]
 
 
 def dist_settings() -> tuple[Path, Settings]:
@@ -43,11 +56,16 @@ def dist_settings() -> tuple[Path, Settings]:
     raw.setdefault("license", {})["enabled"] = True
     if not raw["license"].get("server_url"):
         sys.exit("license.server_url is empty in app/config/settings.yaml")
+    text = yaml.safe_dump(raw, sort_keys=False, allow_unicode=True)
+    private = private_terms_in(text)
+    if private:
+        sys.exit(f"app/config/settings.yaml contains private terms ({', '.join(private)}); "
+                 "move them to data/settings.local.yaml")
     settings = Settings.model_validate(raw)      # fail here, not on someone's first start
     path = BUILD / "config" / "settings.yaml"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("# Settings of the Jarvis download, made by packaging/build.py from app/config/settings.yaml.\n"
-                    + yaml.safe_dump(raw, sort_keys=False, allow_unicode=True), encoding="utf-8")
+                    + text, encoding="utf-8")
     return path, settings
 
 
