@@ -438,6 +438,37 @@ def _window_titled(name: str) -> "win.WindowInfo | None":
     return next((w for w in win.app_windows() if wanted in normalize(w.title)), None)
 
 
+# Words that say which kind of thing is meant, not which one: "the Projects folder window".
+_TITLE_FILLER = {"the", "my", "a", "an", "window", "windows", "folder", "app", "application", "program", "one"}
+
+
+def match_windows(spoken: str, windows: Sequence["win.WindowInfo"]) -> list["win.WindowInfo"]:
+    """The windows whose title the user named: the words in order ("placements" in "placements - Visual Studio
+    Code"), else every spoken word in the title, a close spelling allowed for longer words ("ai document
+    intelligent" -> "ai-document-intelligence-release - Visual Studio Code"). Several equally good matches all come
+    back, so the caller can ask which one; nothing is guessed."""
+    words = [w for w in normalize(spoken).split() if w not in _TITLE_FILLER] or normalize(spoken).split()
+    if not words:
+        return []
+    phrase = " ".join(words)
+    titled = [(w, normalize(w.title, strip_filler=False)) for w in windows if w.title]
+    exact = [w for w, title in titled if re.search(rf"(?:^|\s){re.escape(phrase)}(?:\s|$)", title)]
+    if exact:
+        return exact
+
+    def close(word: str, title_words: list[str]) -> bool:
+        if word in title_words:
+            return True
+        return len(word) >= 5 and bool(difflib.get_close_matches(word, title_words, n=1, cutoff=0.8))
+
+    return [w for w, title in titled if all(close(word, title.split()) for word in words)]
+
+
+def _titles(windows: Sequence["win.WindowInfo"], limit: int = 4) -> str:
+    names = [f"'{w.title[:60]}'" for w in windows[:limit]]
+    return ", ".join(names[:-1]) + f" or {names[-1]}" if len(names) > 1 else (names[0] if names else "")
+
+
 class OpenApplicationTool(_AppTool):
     name = "open_application"
     description = "Open an installed app, or bring it to the front if it's already open, and check it started."
@@ -540,13 +571,17 @@ class OpenApplicationTool(_AppTool):
                 raise TaskCancelled(ctx.cancel.reason)
 
 
+class CloseAppArgs(AppNameArgs):
+    window: str | None = Field(None, min_length=1, max_length=80, description="Words of one window's title: close only it.")
+
+
 class CloseApplicationTool(_AppTool):
     name = "close_application"
     description = "Close an app's windows as if clicking X; it may ask to save unsaved work."
     risk_level = RiskLevel.SENSITIVE
-    Args = AppNameArgs
+    Args = CloseAppArgs
 
-    def preflight(self, args: AppNameArgs) -> ToolResult | None:
+    def preflight(self, args: CloseAppArgs) -> ToolResult | None:
         """Closing something that isn't running needs no permission: say so and stop."""
         try:
             located = self._locate(args.application, strict=True)
@@ -554,13 +589,18 @@ class CloseApplicationTool(_AppTool):
                 return None
             if _window_titled(located.name) is not None:
                 return None  # a lookalike window is open: execute() reports it
+            if located.target is None and match_windows(located.name, self._closable(win.app_windows())):
+                return None  # not an app, but a window's title: execute() closes that window
         except Exception:
             return None
         return ToolResult.success(f"{located.name} isn't running.", running=False)
 
-    def describe(self, args: AppNameArgs) -> str:
+    def describe(self, args: CloseAppArgs) -> str:
         try:
             located = self._locate(args.application, strict=True)
+            window = getattr(args, "window", None)  # callers may pass plain AppNameArgs
+            if window:
+                return f"close the {located.name} window '{window}'"
             count = len(win.windows_for(located.pids, frame_title=located.name))
         except Exception:
             return f"close {args.application}"
@@ -568,8 +608,15 @@ class CloseApplicationTool(_AppTool):
             return f"close {located.name} ({count} open windows)"
         return f"close {located.name}"
 
-    def execute(self, args: AppNameArgs, ctx: ToolContext) -> ToolResult:
+    def _closable(self, windows: Sequence["win.WindowInfo"]) -> list["win.WindowInfo"]:
+        """Windows Jarvis may close: not its own (or its terminal's), not a protected process's."""
+        protected = {p.lower() for p in self.settings.protected_processes}
+        own = win.protected_pids()
+        return [w for w in windows if w.pid not in own and w.process_name.lower() not in protected]
+
+    def execute(self, args: CloseAppArgs, ctx: ToolContext) -> ToolResult:
         located = self._locate(args.application, strict=True)
+        wanted = getattr(args, "window", None)  # callers may pass plain AppNameArgs
         protected = {p.lower() for p in self.settings.protected_processes}
         if located.target and any(p.lower() in protected for p in located.target.processes):
             return ToolResult.failure(
@@ -582,6 +629,13 @@ class CloseApplicationTool(_AppTool):
         own = win.protected_pids()
         hosting_jarvis = [w for w in windows if w.pid in own]
         windows = [w for w in windows if w.pid not in own]
+        label = located.name
+        if windows and wanted:
+            # One window of several ("close the placements window"): never all of them.
+            chosen = match_windows(wanted, windows)
+            if len(chosen) != 1:
+                return self._which(located.name, wanted, chosen or windows)
+            windows, label = chosen, f"the window '{chosen[0].title[:60]}'"
         if not windows:
             if hosting_jarvis:
                 return ToolResult.failure(
@@ -593,13 +647,22 @@ class CloseApplicationTool(_AppTool):
                     "I only close applications through their windows.",
                     ErrorType.APPLICATION, running=True,
                 )
-            lookalike = _window_titled(located.name)
-            if lookalike is not None:
-                # Never say "not running" while a window with its name is open: say what is there.
-                return ToolResult.failure(
-                    f"I couldn't match {located.name} to a running app, but a window titled "
-                    f"'{lookalike.title[:60]}' ({lookalike.process_name}) is open.", ErrorType.UNKNOWN_STATE)
-            return ToolResult.success(f"{located.name} isn't running.", running=False)
+            if located.target is None:
+                # Not an app at all, but maybe what a window is called: "close the Projects folder" (File Explorer),
+                # "close the ai document intelligence window" (VS Code). Only a single clear match is closed.
+                titled = match_windows(wanted or located.name, self._closable(win.app_windows()))
+                if len(titled) > 1:
+                    return self._which(None, wanted or located.name, titled)
+                if titled:
+                    windows, label = titled, f"the window '{titled[0].title[:60]}'"
+            if not windows:
+                lookalike = _window_titled(located.name)
+                if lookalike is not None:
+                    # Never say "not running" while a window with its name is open: say what is there.
+                    return ToolResult.failure(
+                        f"I couldn't match {located.name} to a running app, but a window titled "
+                        f"'{lookalike.title[:60]}' ({lookalike.process_name}) is open.", ErrorType.UNKNOWN_STATE)
+                return ToolResult.success(f"{located.name} isn't running.", running=False)
 
         for window in windows:
             win.post_close(window.hwnd)
@@ -613,11 +676,21 @@ class CloseApplicationTool(_AppTool):
 
         closed = len(windows) - len(remaining)
         if not remaining:
-            return ToolResult.success(f"Closed {located.name}.", closed_windows=closed)
+            return ToolResult.success(f"Closed {label}.", closed_windows=closed)
         return ToolResult.failure(
-            f"{located.name} is still open - it may be asking to save changes.",
+            f"{label[0].upper() + label[1:]} is still open - it may be asking to save changes.",
             ErrorType.APPLICATION, closed_windows=closed, remaining_windows=len(remaining),
         )
+
+    @staticmethod
+    def _which(app: str | None, spoken: str, candidates: Sequence["win.WindowInfo"]) -> ToolResult:
+        """Nothing closed: the words fit several windows, or none. Say which ones are open, so the user can choose."""
+        kind = f"{app} windows" if app else "windows"
+        if len(match_windows(spoken, candidates)) > 1:
+            return ToolResult.failure(f"Several {kind} fit '{spoken}': {_titles(candidates)}. Which one should I "
+                                      "close? I closed nothing.", ErrorType.INVALID_COMMAND)
+        return ToolResult.failure(f"No {app + ' ' if app else ''}window is called '{spoken}', so I closed nothing. "
+                                  f"Open: {_titles(candidates)}. Which one?", ErrorType.NOT_FOUND)
 
 
 class IsApplicationRunningTool(_AppTool):

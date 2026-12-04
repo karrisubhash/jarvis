@@ -109,7 +109,9 @@ def test_the_saving_is_real():
     router = ToolRouter(build_default_registry(settings))
     everything, core = router.tokens(router.groups), router.tokens(set())
     assert everything - core > 600          # the groups are a large share of the tool tokens
-    assert core < 1150                      # v0.6: more_tools names ten groups (was six, < 1100)
+    # v0.6: more_tools names ten groups (was six, < 1100). v0.7: close_application's `window` (~30 tokens) closes one
+    # window of several; without it "close the other VS Code window" closed them all (< 1150 before).
+    assert core < 1180
 
 
 def test_more_tools_is_small_and_validated():
