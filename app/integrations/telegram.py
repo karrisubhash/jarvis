@@ -299,7 +299,7 @@ def run_connect_telegram(settings, ask: Callable[[str], str] | None = None,
                 out("Windows can't encrypt the token on this PC, so it wasn't saved. Nothing was changed.")
                 return 1
             # Tell Telegram the code message was read. Otherwise a Jarvis that is running (or the next one to
-            # start) gets it again and takes "772808" for a request.
+            # start) gets it again and takes the code for a request.
             _try(lambda: client.get_updates(offset, wait_s=0))
             _try(client.send_message, link.chat_id,
                  f"Connected to Jarvis on {platform.node() or 'your PC'}. Only you can use this chat. "

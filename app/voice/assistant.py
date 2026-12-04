@@ -148,8 +148,8 @@ def overheard_local_verdict(text: str, active: bool = False) -> str:
 
 
 def sounds_like_song(text: str) -> bool:
-    """Lyrics or chanting, not a request: words repeated back to back more than once ("Saira, Saira, Chotana.
-    Chotana. Vera, Vera" - a song heard on 2026-12-04, which was typed into an open document), or a long stretch
+    """Lyrics or chanting, not a request: words repeated back to back more than once ("Oh oh, moonlight.
+    Moonlight. Ride, ride" - in real use a song's lyrics were typed into an open document), or a long stretch
     made of a few words over and over."""
     words = re.sub(r"[^\w' ]+", " ", text.lower()).split()
     if len(words) < 4:

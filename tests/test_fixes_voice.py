@@ -97,7 +97,7 @@ def test_go_to_sleep_from_the_phone_ends_the_session_and_drops_what_was_heard(mo
         io.listens += 1
         assert "stopped listening" in assistant.request_sleep()
         assert interrupt is not None and interrupt()               # the wait for speech is cut short
-        return "Saira, Saira, Chotana. Chotana."                    # a song, still being transcribed
+        return "Ride, ride, rain, rain, and sun."                   # a song, still being transcribed
 
     io.listen = listen
     handled = []

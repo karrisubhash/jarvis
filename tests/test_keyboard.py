@@ -236,7 +236,7 @@ def test_the_browser_means_whichever_browser_is_open(desktop, tools, ctx, monkey
 
 def test_nothing_is_typed_into_a_browser_error_page(desktop, tools, ctx, monkeypatch):
     chrome_window(desktop, monkeypatch, "Privacy error - Google Chrome")
-    result = tools[0].execute(TypeTextArgs(application="Chrome", text="tell me about myself"), ctx)
+    result = tools[0].execute(TypeTextArgs(application="Chrome", text="explain recursion"), ctx)
     assert not result.ok and "error page ('Privacy error')" in result.message and desktop.sent == []
 
 

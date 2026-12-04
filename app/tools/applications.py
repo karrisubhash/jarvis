@@ -438,15 +438,15 @@ def _window_titled(name: str) -> "win.WindowInfo | None":
     return next((w for w in win.app_windows() if wanted in normalize(w.title)), None)
 
 
-# Words that say which kind of thing is meant, not which one: "the Projects folder window".
+# Words that say which kind of thing is meant, not which one: "the Recipes folder window".
 _TITLE_FILLER = {"the", "my", "a", "an", "window", "windows", "folder", "app", "application", "program", "one"}
 
 
 def match_windows(spoken: str, windows: Sequence["win.WindowInfo"]) -> list["win.WindowInfo"]:
-    """The windows whose title the user named: the words in order ("placements" in "placements - Visual Studio
-    Code"), else every spoken word in the title, a close spelling allowed for longer words ("ai document
-    intelligent" -> "ai-document-intelligence-release - Visual Studio Code"). Several equally good matches all come
-    back, so the caller can ask which one; nothing is guessed."""
+    """The windows whose title the user named: the words in order ("orchard" in "orchard - Visual Studio Code"),
+    else every spoken word in the title, a close spelling allowed for longer words ("garden assistance" ->
+    "garden-assistant-release - Visual Studio Code"). Several equally good matches all come back, so the caller
+    can ask which one; nothing is guessed."""
     words = [w for w in normalize(spoken).split() if w not in _TITLE_FILLER] or normalize(spoken).split()
     if not words:
         return []
@@ -631,7 +631,7 @@ class CloseApplicationTool(_AppTool):
         windows = [w for w in windows if w.pid not in own]
         label = located.name
         if windows and wanted:
-            # One window of several ("close the placements window"): never all of them.
+            # One window of several ("close the orchard window"): never all of them.
             chosen = match_windows(wanted, windows)
             if len(chosen) != 1:
                 return self._which(located.name, wanted, chosen or windows)
@@ -648,8 +648,8 @@ class CloseApplicationTool(_AppTool):
                     ErrorType.APPLICATION, running=True,
                 )
             if located.target is None:
-                # Not an app at all, but maybe what a window is called: "close the Projects folder" (File Explorer),
-                # "close the ai document intelligence window" (VS Code). Only a single clear match is closed.
+                # Not an app at all, but maybe what a window is called: "close the Recipes folder" (File Explorer),
+                # "close the garden assistant window" (VS Code). Only a single clear match is closed.
                 titled = match_windows(wanted or located.name, self._closable(win.app_windows()))
                 if len(titled) > 1:
                     return self._which(None, wanted or located.name, titled)

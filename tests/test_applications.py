@@ -324,38 +324,38 @@ def test_close_refuses_to_close_its_own_host(desktop, tools, ctx):
 
 
 # -- one window, not all of them -----------------------------------------------------------
-# In real use "close another VS Code window" closed every VS Code window, "close it" after opening the Projects folder
-# found no app called Projects, and "close ai document intelligent window" said it "isn't running".
+# In real use "close another VS Code window" closed every VS Code window, "close it" after opening a folder found no
+# app with the folder's name, and closing a VS Code window by its (misheard) project name said it "isn't running".
 
 def test_one_window_of_several_is_closed_by_its_title(desktop, tools, ctx):
-    desktop.add(5, "Code.exe", title="search - Visual Studio Code")
-    desktop.add(6, "Code.exe", title="placements - Visual Studio Code")
-    args = CloseAppArgs(application="VS Code", window="the placements window")
-    assert tools[1].describe(args) == "close the VS Code window 'the placements window'"
+    desktop.add(5, "Code.exe", title="river-atlas - Visual Studio Code")
+    desktop.add(6, "Code.exe", title="orchard - Visual Studio Code")
+    args = CloseAppArgs(application="VS Code", window="the orchard window")
+    assert tools[1].describe(args) == "close the VS Code window 'the orchard window'"
     result = tools[1].execute(args, ctx)
     assert result.ok and desktop.closed == [60]
-    assert result.message == "Closed the window 'placements - Visual Studio Code'."
+    assert result.message == "Closed the window 'orchard - Visual Studio Code'."
 
 
 def test_an_unclear_window_closes_nothing_and_says_which_are_open(desktop, tools, ctx):
-    desktop.add(5, "Code.exe", title="search - Visual Studio Code")
-    desktop.add(6, "Code.exe", title="placements - Visual Studio Code")
+    desktop.add(5, "Code.exe", title="river-atlas - Visual Studio Code")
+    desktop.add(6, "Code.exe", title="orchard - Visual Studio Code")
     result = tools[1].execute(CloseAppArgs(application="VS Code", window="another"), ctx)
     assert not result.ok and desktop.closed == []
-    assert "'search - Visual Studio Code' or 'placements - Visual Studio Code'" in result.message
-    desktop.add(7, "Code.exe", title="search.py - placements - Visual Studio Code")
-    result = tools[1].execute(CloseAppArgs(application="VS Code", window="placements"), ctx)
+    assert "'river-atlas - Visual Studio Code' or 'orchard - Visual Studio Code'" in result.message
+    desktop.add(7, "Code.exe", title="trees.py - orchard - Visual Studio Code")
+    result = tools[1].execute(CloseAppArgs(application="VS Code", window="orchard"), ctx)
     assert not result.ok and result.message.startswith("Several VS Code windows fit") and desktop.closed == []
 
 
 def test_a_name_that_is_only_a_window_title_closes_that_window(desktop, tools, ctx):
-    desktop.add(8, "explorer.exe", title="Projects - File Explorer")
+    desktop.add(8, "explorer.exe", title="Recipes - File Explorer")
     desktop.add(9, "explorer.exe", title="Downloads - File Explorer")
-    desktop.add(5, "Code.exe", title="ai-document-intelligence-release-1203 - Visual Studio Code")
-    assert tools[1].preflight(CloseAppArgs(application="Projects")) is None
-    assert tools[1].execute(CloseAppArgs(application="Projects"), ctx).ok and desktop.closed == [80]
-    # as speech recognition wrote it: "intelligent" for "intelligence"
-    result = tools[1].execute(CloseAppArgs(application="ai document intelligent"), ctx)
+    desktop.add(5, "Code.exe", title="garden-assistant-release-0412 - Visual Studio Code")
+    assert tools[1].preflight(CloseAppArgs(application="Recipes")) is None
+    assert tools[1].execute(CloseAppArgs(application="Recipes"), ctx).ok and desktop.closed == [80]
+    # as speech recognition might write it: "assistance" for "assistant"
+    result = tools[1].execute(CloseAppArgs(application="garden assistance"), ctx)
     assert result.ok and desktop.closed == [80, 50]
 
 
@@ -370,12 +370,12 @@ def test_a_title_match_is_never_a_guess_and_never_jarvis(desktop, tools, ctx):
 
 
 @pytest.mark.parametrize("spoken, title, hit", [
-    ("placements", "placements - Visual Studio Code", True),
-    ("the Projects folder", "Projects - File Explorer", True),
-    ("ai document intelligent", "ai-document-intelligence-release-1203 - Visual Studio Code", True),
+    ("orchard", "orchard - Visual Studio Code", True),
+    ("the Recipes folder", "Recipes - File Explorer", True),
+    ("garden assistance", "garden-assistant-release-0412 - Visual Studio Code", True),
     ("notes", "Quotes - Word", False),                     # a close spelling of a short word is not enough
-    ("place", "placements - Visual Studio Code", False),   # nor is part of a word
-    ("window", "placements - Visual Studio Code", False),
+    ("river", "riverside - Visual Studio Code", False),    # nor is part of a word
+    ("window", "orchard - Visual Studio Code", False),
 ])
 def test_match_windows(spoken, title, hit):
     window = win.WindowInfo(1, 1, title, "X", "x.exe")

@@ -136,7 +136,7 @@ def test_saying_jarvis_still_overrides_everything():
 # On 2026-12-04 background talk kept answering Jarvis's replies, each reply opened the follow-up window again,
 # and a song's lyrics were taken as a request and typed into an open document.
 
-SONG = "Saira, Saira, Chotana. Chotana. Vera, Vera, Beats, Beats, and Sanger. Chotana."
+SONG = "Oh oh, moonlight. Moonlight. Ride, ride, rain, rain, and sun. Moonlight."
 
 
 @pytest.mark.parametrize("text, song", [
@@ -167,7 +167,7 @@ def test_a_song_right_after_a_reply_is_not_a_request():
 
 def test_talk_after_a_reply_is_checked_with_what_jarvis_said():
     assistant, asked = followup_assistant("Top stories: one, two, three.", decision=False)
-    assistant._process("I think you don't discuss about the color. I'm here to talk.", addressed=True,
+    assistant._process("I told her the blue one looks better. Let's talk later.", addressed=True,
                        followup=True)
     assert assistant.agent.handled == [] and asked[0][1] == "Top stories: one, two, three."
     assistant, _ = followup_assistant("It's 24 degrees in Pune.", decision=True)
@@ -178,9 +178,9 @@ def test_talk_after_a_reply_is_checked_with_what_jarvis_said():
 def test_follow_ups_that_need_no_check():
     assistant, asked = followup_assistant("Which contact should I message?")
     assistant._process("Nagesh, on WhatsApp.", addressed=True, followup=True)      # a short answer to the question
-    assistant._process("Open the placements folder in VS Code", addressed=True, followup=True)
+    assistant._process("Open the orchard folder in VS Code", addressed=True, followup=True)
     assistant._process("Jarvis, la la la la", addressed=True, followup=True)       # named: never second-guessed
-    assert assistant.agent.handled == ["Nagesh, on WhatsApp.", "Open the placements folder in VS Code",
+    assert assistant.agent.handled == ["Nagesh, on WhatsApp.", "Open the orchard folder in VS Code",
                                        "la la la la"]
     assert asked == []
 

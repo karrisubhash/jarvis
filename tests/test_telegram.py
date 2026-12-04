@@ -343,10 +343,10 @@ def test_go_to_sleep_without_a_voice_loop_says_so(bridge):
 
 
 def test_the_pairing_code_sent_again_is_not_a_request(bridge):
-    """The code reached the running Jarvis after pairing, which tried to send a file called 772808."""
-    bridge.process([private(1, OWNER, "772808")])
+    """In real use the code reached the running Jarvis after pairing, which took it for a file to send."""
+    bridge.process([private(1, OWNER, "481516")])
     assert bridge.agent.requests == [] and "pairing code" in texts(bridge)[0]
-    bridge.process([private(2, OWNER, "remind me in 772808 seconds")])     # numbers in a request are fine
+    bridge.process([private(2, OWNER, "remind me in 481516 seconds")])     # numbers in a request are fine
     assert len(bridge.agent.requests) == 1
 
 

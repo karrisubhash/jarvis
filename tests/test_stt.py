@@ -115,7 +115,7 @@ def test_corrections_are_whole_word_and_case_insensitive():
 
 @pytest.mark.parametrize("heard, meant", [
     ("Open Charge GPT.", "Open ChatGPT."),                                   # both heard in real use
-    ("Write, tell me about myself in chatbp.com.", "Write, tell me about myself in ChatGPT.com."),
+    ("Ask chatbp.com to explain recursion.", "Ask ChatGPT.com to explain recursion."),
     ("Open VF code.", "Open VS Code."),
 ])
 def test_the_shared_corrections_fix_what_was_misheard(heard, meant):
