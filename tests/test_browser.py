@@ -732,6 +732,16 @@ def test_close_closes_the_current_tab_with_ctrl_w():
     assert [p.title for p in b.tabs] == [GMAIL[0], DOCS[0]]
 
 
+@pytest.mark.parametrize("target", ["the recent tab", "most recent", "the latest tab", "the one you just opened"])
+def test_the_recent_tab_is_the_one_in_front(target):
+    """"Close the recent tab" (said in real use) found no tab called "recent"; the one just opened is in front."""
+    b = chrome(active=1)
+    tool, _, _, keys, _ = setup(b)
+    assert tool.describe(tool.Args(action="close_tab", target=target)) == "close the current tab"
+    result = run(tool, action="close_tab", target=target)
+    assert result.ok and result.message == f"Closed {LOFI[0]}." and keys.pressed == [("Chrome", "ctrl+w", b.hwnd)]
+
+
 @pytest.mark.parametrize("target", [None, "this tab", "the current tab", "it"])
 def test_the_last_tab_is_not_closed_unless_it_is_named(target):
     b = chrome(pages=(DOCS,))

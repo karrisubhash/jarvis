@@ -618,7 +618,10 @@ _SHORTCUTS = {
 # Keys parse_keys doesn't know yet: sent through the keyboard tool's own focus checks.
 _RAW_COMBOS = {"ctrl+=": (win.VK_CONTROL, _VK_OEM_PLUS), "ctrl+-": (win.VK_CONTROL, _VK_OEM_MINUS)}
 _THIS_TAB = {"this", "this tab", "this one", "that tab", "current", "current tab", "the current tab", "active",
-             "active tab", "the active tab", "it", "tab", "the tab", "this page", "current page", "the current one"}
+             "active tab", "the active tab", "it", "tab", "the tab", "this page", "current page", "the current one",
+             # "Close the recent tab" (said in real use): the one just opened, which is the one in front. Not "last",
+             # which can also mean the rightmost tab.
+             "recent", "most recent", "latest", "newest", "just opened", "one you opened", "one you just opened"}
 
 
 def _clip(text: str, limit: int) -> str:
@@ -675,7 +678,7 @@ class BrowserTool(Tool):
 
     def describe(self, args: BrowserArgs) -> str:
         where = f" in {args.browser}" if args.browser else ""
-        target = _clip(args.target or "", 40)
+        target = "" if args.target and _target_key(args.target) in _THIS_TAB else _clip(args.target or "", 40)
         text = _clip(args.text or "", 60)
         what = {
             "tabs": "list the browser tabs", "current": "check the current tab", "read_page": "read the current page",
