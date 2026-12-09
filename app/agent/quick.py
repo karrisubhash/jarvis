@@ -407,7 +407,9 @@ class QuickCommands:
              lambda m: self._call("voice", action="list")),
             (r(r"what voice (?:are you using|is this|do you use)"), lambda m: self._call("voice", action="status")),
             # news and the daily briefing
-            (r(r"(?:what(?:'s| is) |tell me |give me |read me |show me )?(?:the )?(?:latest |top |today's )?(?:news|headlines)"
+            # "today's news update" is heard as "today's new update" (2026-12-08): it went to a web search
+            (r(r"(?:what(?:'s| is| was| are) |tell me |give me |read me |show me |any )?(?:the )?"
+               r"(?:(?:latest |top |today's )?(?:news|headlines)(?: updates?)?|(?:today's|the latest) (?:news |new )?updates?)"
                r"(?: today| headlines| for today)?"), lambda m: self._call("news")),
             (r(r"(?:the )?(?:latest |top )?(?:news|headlines) (?:about|on|for) (?P<topic>.+)"),
              lambda m: self._call("news", topic=m["topic"])),

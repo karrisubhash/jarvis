@@ -100,7 +100,8 @@ _TRIGGERS["organizer"] = re.compile(
     r"\b(timers?|alarms?|remind(?:ers?)?|wake me|snooze|to-?do|tasks?|shopping|groceries|grocery|lists?|notes?|"
     r"note down|write down|jot|calculate|calculator|math|maths|plus|minus|times|multiplied|divided|percent|"
     r"percentage|square root|squared|convert|how many (?:km|miles|kg|pounds|litres|liters|meters|feet|inches)|"
-    r"news|headlines|briefing|brief me|catch me up|good (?:morning|afternoon|evening)|my day|schedule|agenda|"
+    r"news|headlines|(?:today'?s|latest|daily) (?:new |news )?updates?|briefing|brief me|catch me up|"
+    r"good (?:morning|afternoon|evening)|my day|schedule|agenda|"
     r"every (?:day|morning|evening|week)|tomorrow|tonight|voice|accent|sound like|talk (?:faster|slower)|"
     r"speak (?:faster|slower)|speed up|slow down|coin|dice|die|toss|random|pick (?:one|a number|for me)|"
     r"choose (?:between|for me)|currency|dollars?|rupees?|euros?|pounds|exchange)\b|\d\s*%", re.I)

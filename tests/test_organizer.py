@@ -418,6 +418,9 @@ def quick():
     ("convert 5 miles to km", "calculate", {"value": 5.0, "from_unit": "miles", "to_unit": "km"}),
     ("how many km in 5 miles", "calculate", {"value": 5.0, "from_unit": "miles", "to_unit": "km"}),
     ("what's the news", "news", {}),
+    ("what's today's new update?", "news", {}),       # "news update" as speech recognition hears it
+    ("today's news updates", "news", {}),
+    ("what are the latest news updates", "news", {}),
     ("news about cricket", "news", {"topic": "cricket"}),
     ("good morning", "briefing", {}),
 ])
@@ -437,6 +440,8 @@ def test_quick_assistant_commands(quick, say, tool, args):
     "what is 2 pm in IST",
     "convert 5 parsecs to km",
     "add chrome to the dock",
+    "is there a new update for windows",       # a software update, not the news
+    "what's new in the latest update",
 ])
 def test_quick_leaves_unclear_requests_to_the_model(quick, say):
     assert quick.match(say) is None, say
@@ -454,7 +459,8 @@ def test_quick_calculation_reply():
 def test_routing_offers_the_organizer_group_for_its_words():
     trigger = _TRIGGERS["organizer"]
     for text in ("set a timer", "remind me to call mom", "good morning", "add milk to my shopping list",
-                 "what's 15% of 240", "convert 5 miles to km", "what's the news"):
+                 "what's 15% of 240", "convert 5 miles to km", "what's the news",
+                 "what's today's new update in the city"):
         assert trigger.search(text), text
     assert not trigger.search("open chrome")
 
