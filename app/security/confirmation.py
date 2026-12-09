@@ -73,6 +73,33 @@ _NOISE = {"please", "thanks", "thank", "you", "it", "that", "this", "now", "then
           "jarvis", "i", "am", "is", "its", "it's", "that's", "thats", "right", "sir", "again", "so", "well", "uh", "um",
           "hmm", "mm", "ah", "er", "oh", "me", "to", "do", "go", "but", "yes", "no", "on", "of", "ahead", "for"}
 _MAX_CORRECTION_WORDS = 14
+# After a yes, these words mean the user wants something else ("Yes. Search for Nogzai.", "Yes, but text him").
+_REDIRECT = re.compile(
+    r"\b(?:search|look|open|close|call|ring|dial|send|message|text|mail|email|play|type|write|delete|remove|run|"
+    r"find|show|tell|ask|reply|forward|start|launch|switch|set|turn|make|create|save|copy|move|rename|install|"
+    r"book|buy|pay|order|instead|rather|other|another|different|wrong|but|except|only|someone|somebody|else|"
+    r"first|second|third|last|video|voice)\b")
+_STARTS_YES = re.compile(rf"^(?:{_YES_WORDS})\b")
+# Capitalised words that aren't names
+_NOT_NAMES = {"i", "i'm", "im", "i'll", "i've", "i'd", "jarvis", "ok", "okay"}
+
+
+def _just_a_yes(original: str, normalized: str) -> bool:
+    """'Yes, I was saying that.' (2026-12-08, a misheard yes): a yes, and then words that ask for nothing else. Not
+    when the words name someone ('Yes, Nagesh Office': maybe which person) or ask for something
+    ('Yes. Search for Nogzai.')."""
+    if not _STARTS_YES.match(normalized) or _REDIRECT.search(normalized):
+        return False
+    tokens = re.findall(r"[^\W\d_][\w']*|[.!?]", original)
+    after_stop = True
+    for token in tokens:
+        if token in ".!?":
+            after_stop = True
+            continue
+        if not after_stop and token[0].isupper() and token.lower() not in _NOT_NAMES:
+            return False   # a name after the yes
+        after_stop = False
+    return True
 # Not an answer at all: a greeting, someone else on the phone, or "what? / sorry? / say again" because the
 # question wasn't heard. These ask the question again instead of counting as a correction (a "no").
 _NOT_AN_ANSWER = {"hello", "hey", "hi", "hiya", "huh", "what", "whats", "what's", "sorry", "pardon", "excuse",
@@ -86,7 +113,8 @@ def interpret_answer(text: str | None) -> Answer:
     - A clear yes (or "close it", "alright") -> yes; a clear no -> no. Negatives win.
     - "...and don't ask me again" -> that answer, plus `remember`.
     - Yes/no *plus* a new instruction ("Yes. Search for Hanish.", "Not Honey, search for PDF.") is
-      not an approval of what was asked: it is a no, with what was said passed on as `extra`.
+      not an approval of what was asked: it is a no, with what was said passed on as `extra`. A yes followed
+      by words that neither ask for anything nor name anyone ("Yes, I was saying that.") is still a yes.
     - Something that is neither ("It's Chandu.") is read as a correction: no, with `extra`.
     - Mumbling, "Hello?", "What? Say that again" or a long ramble with no yes/no -> unclear (ask again).
     """
@@ -107,8 +135,8 @@ def interpret_answer(text: str | None) -> Answer:
         # "No." / "Don't." / "Not now." decline; "No, Chandu" / "Not Honey. Search for PDF." also correct.
         return Answer("no", original if meaningful else "")
     if has_yes:
-        if len(meaningful) >= 2:  # "Yes. Search for Nogzai.": a new request, not an approval
-            return Answer("no", original)
+        if len(meaningful) >= 2 and not _just_a_yes(original, normalized):
+            return Answer("no", original)  # "Yes. Search for Nogzai.": a new request, not an approval
         return Answer("yes", remember=remember)
     if not meaningful:
         return Answer("unclear")  # "Hello?", "What?", "Sorry, say that again": ask again

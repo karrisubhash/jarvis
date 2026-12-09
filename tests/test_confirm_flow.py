@@ -44,6 +44,22 @@ def test_real_answers_still_count(heard, verdict, extra):
     assert answer.verdict == verdict and bool(answer.extra) is extra
 
 
+@pytest.mark.parametrize("heard, verdict, extra", [
+    # a yes and then words that want nothing else (2026-12-08: a misheard yes like this became a no)
+    ("Yes, I was saying that.", "yes", False),
+    ("Yeah, I already told you.", "yes", False),
+    ("Yes. I am waiting for it.", "yes", False),
+    # a yes and then something else to do, or a name: not an approval of what was asked
+    ("Yes. Search for Nogzai.", "no", True),
+    ("Yes, but message him instead.", "no", True),
+    ("Yes, Nagesh Office.", "no", True),
+    ("Yes, video call him.", "no", True),
+])
+def test_a_yes_with_more_words(heard, verdict, extra):
+    answer = interpret_answer(heard)
+    assert answer.verdict == verdict and bool(answer.extra) is extra
+
+
 # --- asking again -----------------------------------------------------------------------------------
 
 class FakeIO:
