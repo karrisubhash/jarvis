@@ -78,8 +78,8 @@ class QuickCommands:
         self.resolver = resolver
         self.tools = available_tools
         self.names = names                  # known WhatsApp names (app.tools.whatsapp_names.NameBook), or None
-        # contextual(text) -> whatsapp arguments when `text` answers a question Jarvis just asked
-        # ("Which one?" -> "the first one"), else None. Checked before anything else.
+        # contextual(text, origin) -> whatsapp arguments when `text` answers a question Jarvis just asked
+        # ("Which one?" -> "the first one") where `text` came from, else None. Checked before anything else.
         self.contextual = contextual
         # routines(phrase) -> the name of the user's routine that phrase runs ("work mode"), else None
         self.routines = routines
@@ -498,11 +498,12 @@ class QuickCommands:
 
     # -- matching ------------------------------------------------------------
 
-    def match(self, text: str, ambient: bool = False) -> ToolCall | None:
+    def match(self, text: str, ambient: bool = False, origin: str = "") -> ToolCall | None:
         """The tool call for a clear single-step request, or None to use the model. `ambient`: speech that was
-        overheard rather than addressed to Jarvis; it can never answer a question Jarvis asked."""
+        overheard rather than addressed to Jarvis; it can never answer a question Jarvis asked. `origin`:
+        "telegram" for a request from the phone, which only answers a question asked there."""
         if self.contextual is not None and "whatsapp" in self.tools and not ambient:
-            answer = self.contextual(text)
+            answer = self.contextual(text, origin)
             if answer is not None:
                 return self._call("whatsapp", **answer)
         if "whatsapp" in self.tools:

@@ -223,7 +223,8 @@ class Agent:
         conversation.append(UserMessage(build_user_turn(user_text, notes=notes, ambient=ambient,
                                                         known=self._known_about_user(user_text))))
         try:
-            quick_call = self.quick.match(user_text, ambient=ambient) if self.quick is not None else None
+            quick_call = (self.quick.match(user_text, ambient=ambient, origin=origin)
+                          if self.quick is not None else None)
             reply = (self._run_quick(task, quick_call, cancel, conversation) if quick_call
                      else self._run(task, cancel, conversation))
         except KeyboardInterrupt:

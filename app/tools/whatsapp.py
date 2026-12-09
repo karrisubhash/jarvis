@@ -13,6 +13,7 @@ only the person. Jarvis can't see whether a message was delivered or a call was 
 
 from __future__ import annotations
 
+import difflib
 import logging
 import os
 import re
@@ -29,7 +30,7 @@ from app.integrations.contacts import looks_like_phone, normalize_phone
 from app.security.risk import RiskLevel
 from app.tools import windows as win
 from app.tools.base import Tool, ToolArgs, ToolContext, ToolResult
-from app.tools.whatsapp_names import NameBook
+from app.tools.whatsapp_names import NameBook, phonetic
 from app.tools.whatsapp_ui import choose, first_word, key
 
 log = logging.getLogger("jarvis.tools.whatsapp")
@@ -64,6 +65,19 @@ def _excerpt(text: str, limit: int = 40) -> str:
     return (one_line[: limit - 1].rstrip() + "…") if len(one_line) > limit else one_line
 
 
+def _word_fits(said: str, part: str) -> bool:
+    """One word of an answer to "Which one?" against one word of an offered name: the start of it ("Off" for
+    "Office"), or the same word as speech recognition spelled it ("Bharath" for "Barath", "Avanee" for "Avani").
+    Spelling slips are only accepted for words of four letters or more; one short word could match anything."""
+    if part.startswith(said):
+        return True
+    if len(said) < 3 or len(part) < 3:
+        return False
+    if phonetic(said) == phonetic(part):
+        return True
+    return len(said) >= 4 and len(part) >= 4 and difflib.SequenceMatcher(None, said, part).ratio() >= 0.8
+
+
 def deep_link(digits: str, text: str | None = None) -> str:
     link = f"whatsapp://send?phone={digits}"
     return link + (f"&text={quote(text, safe='')}" if text else "")
@@ -84,6 +98,7 @@ class _Pending:
     spoken: str                       # the name as the user said it
     candidates: tuple[str, ...]       # the full names Jarvis said out loud, as WhatsApp shows them
     made: float
+    origin: str = ""                  # where it was asked: "telegram" (the phone) or "" (said at the PC)
 
 
 @dataclass
@@ -170,14 +185,21 @@ class WhatsAppTool(Tool):
         confirmation: a call the model or a fresh request makes for one of the offered people still asks."""
         return self._answer_for(args) is not None
 
-    def answer_pending(self, heard: str) -> dict | None:
+    def answer_pending(self, heard: str, origin: str = "") -> dict | None:
         """The call that follows from a short answer to "Which one?" / "Did you mean ...?": "the first one",
         "Office", "10th", "yes". Only the very next thing the user says can answer: whatever it is, the question
-        is closed afterwards. None if there is no open question or the answer doesn't pick one person."""
+        is closed afterwards. None if there is no open question or the answer doesn't pick one person.
+
+        `origin` is where the answer came from. A question asked on the phone is answered on the phone, and one
+        asked out loud is answered out loud: on 2026-12-08 speech overheard at the PC closed a question just asked
+        on the phone, and the phone's answer then reached nothing."""
         pending = self._fresh_pending()
-        self._pending = self._answer = None
         if pending is None:
+            self._answer = None
             return None
+        if pending.origin != (origin or ""):
+            return None
+        self._pending = self._answer = None
         pick = self._pick(pending, heard)
         if pick is None:
             return None
@@ -209,7 +231,7 @@ class WhatsAppTool(Tool):
                 return None
         fragment = [w for w in words if w not in _ANSWER_FILLER]
         if fragment:
-            fits = [n for n in names if all(any(part.startswith(f) for part in re.findall(r"[a-z0-9]+", n.lower()))
+            fits = [n for n in names if all(any(_word_fits(f, part) for part in re.findall(r"[a-z0-9]+", n.lower()))
                                             for f in fragment)]
             if len(fits) == 1:
                 return fits[0]
@@ -271,7 +293,8 @@ class WhatsAppTool(Tool):
                     message += f" Did you mean {' or '.join(_excerpt(n, 30) for n in names)}?"
                 result = ToolResult.failure(message, ErrorType.NOT_FOUND, sent=False)
             if names:
-                self._pending = _Pending(args.action, text, bool(args.video), said, names, time.monotonic())
+                self._pending = _Pending(args.action, text, bool(args.video), said, names, time.monotonic(),
+                                         ctx.origin)
             result.untrusted = True           # names come from the app
             return result
         entry = pick.entry
@@ -279,7 +302,8 @@ class WhatsAppTool(Tool):
             # What was said is only part of a name ("Ram" -> "Ramesh Kumar"): the user approved a message to "Ram",
             # so name the person actually found and let them say yes to that one.
             self.ui.clear_search(ctx)
-            self._pending = _Pending(args.action, text, bool(args.video), said, (entry.name,), time.monotonic())
+            self._pending = _Pending(args.action, text, bool(args.video), said, (entry.name,), time.monotonic(),
+                                     ctx.origin)
             result = ToolResult.failure(f"Did you mean {_excerpt(entry.name, 40)}?", ErrorType.INVALID_COMMAND,
                                         sent=False)
             result.untrusted = True           # the name comes from the app

@@ -197,7 +197,7 @@ def test_a_body_that_fits_is_shown_whole_with_no_note():
 def test_overheard_speech_never_answers_a_question():
     asked = []
     resolver = AppResolver({}, start_menu_dirs=[], use_system_lookup=False, installed_apps=lambda: [])
-    quick = QuickCommands(resolver, {"whatsapp"}, contextual=lambda text: asked.append(text) or {
+    quick = QuickCommands(resolver, {"whatsapp"}, contextual=lambda text, origin="": asked.append(text) or {
         "action": "send", "to": TENTH, "text": "hi", "video": False})
     assert quick.match("the second one", ambient=True) is None and asked == []
     assert quick.match("the second one").name == "whatsapp" and asked == ["the second one"]

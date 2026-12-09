@@ -65,6 +65,7 @@ class ToolResult:
 class ToolContext:
     cancel: CancelToken
     timeout_s: float
+    origin: str = ""      # "telegram" when the request came from the phone, "" when it was said at the PC
 
 
 # Keywords the Messages API strict mode accepts; everything else (titles, defaults,

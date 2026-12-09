@@ -172,6 +172,51 @@ def test_ways_of_answering_which_one(answer, expected):
     assert tool.answer_pending(answer)["to"] == expected
 
 
+@pytest.mark.parametrize("answer,expected", [
+    # Speech recognition spells the answer its own way: the name and its label still pick one person.
+    ("Bharath Avanee Mech", "Barath Office(Avani Mech)"),
+    ("Barath Avanni Mech", "Barath Office(Avani Mech)"),
+    ("Bharath Ofice", "Barath Office(Avani Mech)"),
+    ("Bharat Tenth", None),            # "Tenth" isn't how the name is written ("10th"), and "Bharat" fits both
+    ("Bharath", None),                 # fits both: still a question
+    ("Sharath Office", None),          # a different name, not a spelling of this one
+])
+def test_an_answer_spelled_differently_still_picks_the_person(answer, expected):
+    tool, _ = tool_with("Barath Office(Avani Mech)", "Barath(10th)", "Sanath (Gpm)")
+    send(tool, "Barath")
+    picked = tool.answer_pending(answer)
+    assert (picked or {}).get("to") == expected
+
+
+def test_a_question_asked_on_the_phone_is_answered_on_the_phone():
+    """Speech overheard at the PC must not close a question just asked on the phone (2026-12-08)."""
+    from app.agent.cancellation import CancelToken
+    from app.tools.base import ToolContext
+
+    tool, _ = tool_with("Barath Office(Avani Mech)", "Barath(10th)")
+    phone = ToolContext(cancel=CancelToken(), timeout_s=30, origin="telegram")
+    asked = tool.execute(tool.Args(action="call", to="Barath"), phone)
+    assert asked.message.startswith("Which one:")
+    assert tool.answer_pending("the TV is too loud") is None                  # heard at the PC: not the answer
+    assert tool.answer_pending("Barath Avani Mech", "telegram")["to"] == "Barath Office(Avani Mech)"
+
+
+def test_a_question_asked_out_loud_is_not_answered_from_the_phone():
+    tool, _ = tool_with("Barath Office(Avani Mech)", "Barath(10th)")
+    send(tool, "Barath")
+    assert tool.answer_pending("the first one", "telegram") is None
+    assert tool.answer_pending("the first one")["to"] == "Barath Office(Avani Mech)"
+
+
+def test_the_quick_path_passes_on_where_the_answer_came_from():
+    tool, _ = tool_with("Barath Office(Avani Mech)", "Barath(10th)")
+    quick = make_quick(names=tool.names, contextual=tool.answer_pending)
+    send(tool, "Barath")
+    assert quick.match("the first one", origin="telegram") is None
+    call = quick.match("the first one")
+    assert call.name == "whatsapp" and call.arguments["to"] == "Barath Office(Avani Mech)"
+
+
 @pytest.mark.parametrize("answer", ["", "what time is it", "Nagesh", "no", "cancel that", "open chrome please now thanks bye"])
 def test_other_speech_is_not_an_answer(answer):
     tool, _ = tool_with("Nagesh Office(Abc Mech)", "Nagesh(10th)")

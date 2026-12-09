@@ -307,7 +307,7 @@ class ToolExecutor:
                 task.set_status(TaskStatus.EXECUTING)
         timeout = tool.timeout_s or self.default_timeout_s
         tool_cancel = cancel.child()  # cancelled on timeout so the worker stops instead of carrying on unseen
-        ctx = ToolContext(cancel=tool_cancel, timeout_s=timeout)
+        ctx = ToolContext(cancel=tool_cancel, timeout_s=timeout, origin=getattr(task, "origin", "") or "")
         run = _Run()
         future = self._pool.submit(self._run_tool, tool, args, ctx, run)
         submitted = time.monotonic()

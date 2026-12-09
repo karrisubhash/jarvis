@@ -11,7 +11,7 @@ class _Quick:
     def __init__(self):
         self.seen: list[bool] = []
 
-    def match(self, text, ambient=False):
+    def match(self, text, ambient=False, origin=""):
         self.seen.append(ambient)
         return None
 
