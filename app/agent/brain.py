@@ -8,7 +8,9 @@ The model sees each observation and decides whether to continue, try an alternat
 
 from __future__ import annotations
 
+import json
 import logging
+import re
 import threading
 import time
 from dataclasses import dataclass
@@ -38,6 +40,11 @@ from app.tools.registry import ToolRegistry
 log = logging.getLogger("jarvis.agent")
 
 EventListener = Callable[[str, dict[str, Any]], None]
+
+# How many times in one request an answer to "Should I...?" may itself be a new command ("Call Nagesh.")
+_MAX_REDIRECTS = 2
+# "No, call Nagesh.": the no only declines what was asked; the rest is the new command.
+_LEADING_ANSWER = re.compile(r"^\s*(?:no|nope|nah|not that(?: one)?|sorry|actually|wait)\b[\s,.!-]*", re.I)
 
 _LLM_ERROR_REPLIES = {
     "auth": "My language model isn't set up - its API credentials are missing or invalid.",
@@ -260,7 +267,8 @@ class Agent:
         self._emit("task_finished", task=task, reply=reply)
         return AgentReply(text=reply, task=task, shared=shared)
 
-    def _run_quick(self, task: Task, call: ToolCall, cancel: CancelToken, conversation: Conversation) -> str:
+    def _run_quick(self, task: Task, call: ToolCall, cancel: CancelToken, conversation: Conversation,
+                   redirects: int = 0) -> str:
         """A recognised simple command: one tool call, no model. It goes through the same
         executor (validation, permissions, confirmation, audit) and is recorded in the
         conversation like any other step, so later requests can refer to it."""
@@ -272,6 +280,14 @@ class Agent:
         self._emit("tool_finished", task=task, tool=call.name, result=result)
         conversation.append(ToolResultsMessage([ToolResultBlock(
             tool_call_id=call.id, tool_name=call.name, content=result.to_observation(), is_error=not result.ok)]))
+        corrected = self._corrected_command(call, result, task) if redirects < _MAX_REDIRECTS else None
+        if corrected is not None and not cancel.cancelled:
+            # "Call Nogzai on WhatsApp?" - "Call Nagesh.": the answer is a whole command, so it is run as one, and
+            # confirmed with its own question. On 2026-12-08 the model was asked instead: it asked "Should I call
+            # <the corrected name> instead?" and then, on "Yes", called the misheard name again.
+            log.info("Quick command declined with a correction that is a command of its own: %s %s",
+                     corrected.name, corrected.arguments)
+            return self._run_quick(task, corrected, cancel, conversation, redirects + 1)
         if result.data.get("correction") and self.llm is not None and not cancel.cancelled:
             # "Call Nogzai?" - "It's Nagesh.": the quick path can't read a correction, the model can. The history
             # already holds the call and the declined result with what they said, so the model takes it from
@@ -286,6 +302,23 @@ class Agent:
         elif not task.done:
             task.fail(result.message)
         return reply
+
+    def _corrected_command(self, call: ToolCall, result: Any, task: Task) -> ToolCall | None:
+        """The command in the user's answer when they declined `call` with one ("No, call Nagesh."), else None.
+        It must be a different action from the one declined: the same words misheard the same way again would
+        only be refused as a repeat."""
+        correction = str(result.data.get("correction") or "")
+        if not correction or self.quick is None:
+            return None
+        command = _LEADING_ANSWER.sub("", correction).strip()
+        if not command:
+            return None
+        corrected = self.quick.match(command, origin=task.origin)
+        if corrected is None:
+            return None
+        if corrected.name + json.dumps(corrected.arguments, sort_keys=True, default=str) in task.failed_calls:
+            return None   # already declined in this request (the executor would refuse it): the model works it out
+        return corrected
 
     def _run(self, task: Task, cancel: CancelToken, conversation: Conversation) -> str:
         groups: set[str] = set()

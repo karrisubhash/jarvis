@@ -111,7 +111,9 @@ def quick_agent(script, *answers):
     executor, _ = make_executor(registry, cancel)
     confirmer = Answers(*answers)
     executor.confirmer = confirmer
-    resolver = AppResolver({"notepad": AppEntry(processes=["notepad.exe"]), "paint": AppEntry(processes=["mspaint.exe"])},
+    resolver = AppResolver({"notepad": AppEntry(processes=["notepad.exe"]), "paint": AppEntry(processes=["mspaint.exe"]),
+                            "calculator": AppEntry(processes=["CalculatorApp.exe"]),
+                            "wordpad": AppEntry(processes=["wordpad.exe"])},
                            start_menu_dirs=[], use_system_lookup=False)
     llm = ScriptedLLM(script)
     agent = Agent(llm, registry, executor, Settings(), cancel, quick=QuickCommands(resolver, {"close_application"}))
@@ -129,6 +131,38 @@ def test_a_correction_goes_to_the_model_which_confirms_the_corrected_request():
     seen = llm.calls[0][1]
     results = [m for m in seen if isinstance(m, ToolResultsMessage)]
     assert "Not Notepad, Paint." in results[-1].results[0].content
+
+
+@pytest.mark.parametrize("answer", ["Close Paint.", "No, close Paint.", "No. Close paint please."])
+def test_a_correction_that_is_a_command_runs_as_that_command(answer):
+    """2026-12-08: "Call <misheard name> on WhatsApp?" - "Call <right name>." went to the model, which asked again
+    and then called the misheard name. A whole command is now run as itself, with its own question."""
+    agent, llm, tool, confirmer = quick_agent([], Answer("no", extra=answer), Answer("yes"))
+    reply = agent.handle("close notepad")
+    assert reply.text == "Closed paint." and tool.closed == ["paint"] and llm.calls == []
+    assert len(confirmer.requests) == 2                                     # the new command is asked about too
+
+
+def test_the_same_command_again_is_not_run_again_but_goes_to_the_model():
+    agent, llm, tool, confirmer = quick_agent([final("Okay, I'll leave Notepad open.")],
+                                              Answer("no", extra="Close Notepad."))
+    reply = agent.handle("close notepad")
+    assert reply.text == "Okay, I'll leave Notepad open." and tool.closed == [] and len(llm.calls) == 1
+
+
+def test_a_correction_back_to_what_was_already_declined_goes_to_the_model():
+    agent, llm, tool, confirmer = quick_agent(
+        [final("Which one should I close?")], Answer("no", extra="Close Paint."), Answer("no", extra="Close Notepad."))
+    reply = agent.handle("close notepad")
+    assert tool.closed == [] and len(confirmer.requests) == 2 and reply.text == "Which one should I close?"
+
+
+def test_corrections_that_are_commands_stop_after_two():
+    agent, llm, tool, confirmer = quick_agent(
+        [final("Which one should I close?")],
+        Answer("no", extra="Close Paint."), Answer("no", extra="Close Calculator."), Answer("no", extra="Close WordPad."))
+    reply = agent.handle("close notepad")
+    assert tool.closed == [] and len(confirmer.requests) == 3 and reply.text == "Which one should I close?"
 
 
 def test_a_plain_no_on_the_quick_path_still_needs_no_model():
