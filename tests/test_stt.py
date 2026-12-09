@@ -106,6 +106,19 @@ def test_greeting_hi_is_not_written_as_high(raw, fixed):
     assert normalize_transcript(raw) == fixed
 
 
+@pytest.mark.parametrize("raw, fixed", [
+    ("Kaal Nagesh.", "Call Nagesh."),                 # how "Call <name>" was heard in real use
+    ("Kaal, Hansa.", "Call, Hansa."),
+    ("Jarvis, kaal Nagesh", "Jarvis, Call Nagesh"),
+    ("Woh kaal aayega", "Woh kaal aayega"),           # elsewhere in a sentence it is left alone
+    ("Kaalam", "Kaalam"),                             # not a whole word
+])
+def test_kaal_at_the_start_is_call(raw, fixed):
+    from app.voice.stt import normalize_transcript
+
+    assert normalize_transcript(raw) == fixed
+
+
 def test_corrections_are_whole_word_and_case_insensitive():
     fixes = {"cloud code": "Claude Code", "chukri": "Chandu"}
     assert apply_corrections("Open Cloud Code now", fixes) == "Open Claude Code now"

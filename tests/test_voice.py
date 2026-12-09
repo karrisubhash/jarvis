@@ -148,6 +148,10 @@ def test_ordinary_sound_is_not_a_near_miss():
     ("OK Jarvis: what's the time?", "what's the time?"),
     ("open Jarvis settings", "open Jarvis settings"),  # only a leading wake phrase is removed
     ("Jarvis?", ""),
+    ("Jervis", ""),                                    # misheard names: answered "Yes?", not sent to the model
+    ("Javis.", ""),
+    ("Hey Jervis, open Notepad.", "open Notepad."),
+    ("Jarvis Notepad", "Notepad"),
 ])
 def test_strip_wake_phrase(text, expected):
     from app.voice.assistant import strip_wake_phrase

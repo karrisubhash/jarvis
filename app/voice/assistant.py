@@ -44,8 +44,11 @@ _ACK = _THANKS | {"okay", "ok", "alright", "all right", "cool", "great", "nice",
                   "perfect", "awesome", "understood", "sounds good", "okay cool", "very good"}
 _LEAD = re.compile(r"^(?:(?:hey|hi|ok|okay|yo)\s+)?(?:jarvis\s+)?(?:(?:ok|okay|please|thanks|thank you)\s+)*")
 _TRAIL = re.compile(r"(?:\s+(?:jarvis|now|please|thanks|thank you))+$")
-# "Hey Jarvis, open Notepad" said while already awake: the request is "open Notepad".
-_WAKE_PREFIX = re.compile(r"^\s*(?:(?:hey|hi|ok|okay)[\s,]+)?jarvis\b[\s,.!?:;-]*", re.IGNORECASE)
+# What speech recognition writes for "Hey Jarvis" (it is often heard with an accent, or half cut off).
+_WAKE_SOUNDS = r"j[ae]r+[vw][iey][sz]h?|j[ae]r[vw]as|charvis|harvis|garvis|yarvis|jar\s?vis|jaar?vis|jav[iey]s"
+# "Hey Jarvis, open Notepad" said while already awake: the request is "open Notepad". A misheard name counts too:
+# on 2026-12-08 a lone "Jervis" was sent to the model as a request instead of being answered "Yes?".
+_WAKE_PREFIX = re.compile(rf"^\s*(?:(?:hey|hi|ok|okay)[\s,]+)?(?:{_WAKE_SOUNDS})\b[\s,.!?:;-]*", re.IGNORECASE)
 # Single words that are real commands. Any other lone word heard while Jarvis is just
 # listening in the open ("No.", "Umm", "Hm?") is background noise, not a request.
 _ONE_WORD_COMMANDS = {"mute", "unmute", "pause", "play", "resume", "next", "previous", "skip", "lock",
@@ -158,9 +161,7 @@ def sounds_like_song(text: str) -> bool:
     return repeats >= 2 or (len(words) >= 8 and len(set(words)) / len(words) < 0.5)
 
 
-# What speech recognition writes for "Hey Jarvis" (it is often heard with an accent, or half cut off).
-_WAKE_SOUNDS = r"j[ae]r+[vw][iey][sz]h?|j[ae]r[vw]as|charvis|harvis|garvis|yarvis|jar\s?vis|jaar?vis"
-_WAKE_PHRASE = re.compile(rf"\b(?:{_WAKE_SOUNDS})\b|\b(?:hey|hi|ok|okay)[\s,.]+travis\b", re.I)
+_WAKE_PHRASE =re.compile(rf"\b(?:{_WAKE_SOUNDS})\b|\b(?:hey|hi|ok|okay)[\s,.]+travis\b", re.I)
 _ASK_IGNORED = {"what did you ignore", "what did you miss", "what did you just ignore", "what did you just miss",
                 "what did you hear", "what have you ignored", "what have you missed", "what did you not hear",
                 "what did you ignore just now", "what did you miss just now"}

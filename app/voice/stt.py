@@ -159,10 +159,19 @@ def fix_greeting(text: str) -> str:
     return _HI_BEFORE_MESSAGE.sub(lambda m: "hi" + m.group(1), text)
 
 
+# "Call <name>." came out as "Kaal <name>." (2026-12-08) and was answered with the time. Only the first word of a
+# request is changed (after "Jarvis,"), so Hindi or Telugu speech that uses the word elsewhere is left alone.
+_KAAL = re.compile(r"^(\s*(?:(?:hey|hi|ok|okay)[\s,]+)?(?:jarvis[\s,.!]+)?)kaal\b", re.I)
+
+
+def fix_call(text: str) -> str:
+    return _KAAL.sub(lambda m: m.group(1) + "Call", text, count=1)
+
+
 def normalize_transcript(text: str, corrections: Mapping[str, str] | None = None) -> str:
     """What Jarvis acts on: the user's word corrections (names that are always misheard), then
-    the "high" -> "hi" greeting fix."""
-    return fix_greeting(apply_corrections(text, corrections or {}))
+    the "high" -> "hi" greeting fix and "Kaal" -> "Call" at the start."""
+    return fix_call(fix_greeting(apply_corrections(text, corrections or {})))
 
 
 def _confident(segments: Sequence[Segment]) -> bool:
