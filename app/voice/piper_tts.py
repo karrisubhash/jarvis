@@ -116,6 +116,7 @@ class _Request:
     cancel_armed: bool
     done: threading.Event = field(default_factory=threading.Event)
     first_audio_logged: bool = False
+    replayed: bool = False   # the output failed once during this reply and was reopened for it
 
 
 _END = object()  # end-of-request marker in the audio queue
@@ -358,13 +359,33 @@ class PiperSpeaker:
                 except Exception as exc:  # device unplugged, driver error...
                     self.last_error = exc
                     log.error("Audio output failed: %s", exc)
-                    self._finish(request)
                     playing = False
                     try:
                         sink.close()
                     except Exception:
                         pass
                     sink = self._reopen_sink(_REOPEN_DELAYS_S)
+                    # A reopened output plays this reply after all. On 2026-12-08 "There is no driver installed"
+                    # lost a whole answer, although the output reopened at once and the next reply was heard.
+                    if sink is not None and not request.replayed and not self._stale(request):
+                        request.replayed = True
+                        try:
+                            sink.start()
+                            playing = True
+                            if not self._play(sink, request, item.audio_int16_array, block):
+                                playing = False
+                            log.info("Audio output reopened; the reply goes on")
+                            continue
+                        except Exception as again:
+                            self.last_error = again
+                            log.error("Audio output failed again: %s", again)
+                            playing = False
+                            try:
+                                sink.close()
+                            except Exception:
+                                pass
+                            sink = None     # tried again at the next reply
+                    self._finish(request)
         finally:
             self._closed = True
             if sink is not None:

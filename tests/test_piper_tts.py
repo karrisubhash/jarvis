@@ -273,8 +273,53 @@ def test_audio_device_failure_mid_reply_does_not_hang_and_recovers():
     try:
         speaker.say("One. Two.", wait=True)         # first sink dies after 3 blocks
         assert isinstance(speaker.last_error, OSError)
-        speaker.say("Three.", wait=True)            # a fresh sink is opened
-        assert len(sinks) == 2 and sinks[0].closed == 1 and sinks[1].values() == [voice.calls.index("Three.") + 1]
+        # a fresh sink is opened at once and the rest of the reply is played on it
+        assert len(sinks) == 2 and sinks[0].closed == 1 and sinks[1].values() == [1, 2]
+        speaker.say("Three.", wait=True)
+        assert len(sinks) == 2 and sinks[1].values() == [1, 2, voice.calls.index("Three.") + 1]
+    finally:
+        speaker.close()
+
+
+def test_a_reply_whose_output_will_not_start_is_played_when_it_reopens():
+    """2026-12-08: 'Error starting stream: ... There is no driver installed' lost a whole answer, although the
+    output reopened at once and the next reply was heard."""
+    voice, sinks = FakeVoice(seconds=0.2), []
+
+    class WontStart(FakeSink):
+        def start(self):
+            raise OSError("Error starting stream: There is no driver installed on your system.")
+
+    def factory(rate):
+        sink = WontStart() if not sinks else FakeSink()
+        sinks.append(sink)
+        return sink
+
+    speaker = PiperSpeaker(voice=voice, sink_factory=factory)
+    try:
+        speaker.say("Hello there.", wait=True)
+        assert len(sinks) == 2 and sinks[1].values() == [1]
+    finally:
+        speaker.close()
+
+
+def test_an_output_that_fails_again_gives_up_on_that_reply_but_not_the_next():
+    voice, sinks = FakeVoice(seconds=0.2), []
+
+    class WontStart(FakeSink):
+        def start(self):
+            raise OSError("no driver")
+
+    def factory(rate):
+        sink = WontStart() if len(sinks) < 2 else FakeSink()
+        sinks.append(sink)
+        return sink
+
+    speaker = PiperSpeaker(voice=voice, sink_factory=factory)
+    try:
+        speaker.say("Lost.", wait=True)             # returns: no hang
+        speaker.say("Heard.", wait=True)
+        assert sinks[-1].values() == [voice.calls.index("Heard.") + 1]
     finally:
         speaker.close()
 
