@@ -244,7 +244,7 @@ license:
   # admin page; disabling or deleting the user there stops their Jarvis within a few minutes.
   # See license_server/README.md. `python -m app.main --login` / `--logout` switch accounts.
   enabled: false               # turn on in the copies you give out (and here, after `--login`)
-  server_url: https://jarvis-license-7fpb.onrender.com   # Render (free) + Supabase; see license_server/README.md
+  server_url: https://jarvis-license-eh4a.onrender.com   # Render (free) + Supabase; see license_server/README.md
   check_interval_s: 300        # the server's own value wins (CHECK_INTERVAL_S on Azure)
   offline_grace_hours: 12      # keeps working this long without reaching the server
   timeout_s: 75                # sign-in wait: the free server sleeps when idle and takes ~1 min to wake
